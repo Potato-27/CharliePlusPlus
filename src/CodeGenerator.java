@@ -258,6 +258,29 @@ public class CodeGenerator {
                 }
             } else {
                 
+                Type elemType = resolver.prune(forNode.block.localEnv.lookup(forNode.variable.lexeme));
+                if (resolver.getBaseType(elemType) == PrimitiveType.NUMBER){
+                    buffer.append("for (int _raw_" + forNode.variable.lexeme + " = 0; _raw_" + forNode.variable.lexeme + " < " + generateExpression(forNode.iterable) + ".shape[0]; _raw_" + forNode.variable.lexeme + " = _raw_" + forNode.variable.lexeme + " + 1){");
+                    if (elemType == PrimitiveType.NUMBER){
+                        buffer.append("double " + forNode.variable.lexeme + " = " + generateExpression(forNode.iterable) + ".getDouble((int) _raw_" + forNode.variable.lexeme + ");\n");
+                    } else {
+                        buffer.append("ChppNumArray " + forNode.variable.lexeme + " = " + generateExpression(forNode.iterable) + ".getSlice((int) _raw_" + forNode.variable.lexeme + ");\n");
+                    }
+                    
+                    if (forNode.condition != null){
+                        Environment previousEnv = currentEnv;
+                        currentEnv = forNode.block.localEnv;
+                        buffer.append("{\nif (" + generateExpression(forNode.condition) + ")");
+                        currentEnv = previousEnv;
+                        generateStatement(forNode.block, buffer, false);
+                        buffer.append("}");
+                    } else {
+                        generateStatement(forNode.block, buffer, false);
+                    }
+                    buffer.append("}");
+                    return;
+                }
+
                 String type = typeString(forNode.block.localEnv.lookup(forNode.variable.lexeme));
                 String rawVar = "_raw_" + forNode.variable.lexeme;
                 buffer.append("for (Object " + rawVar + " : " + generateExpression(forNode.iterable) + "){\n");
@@ -353,6 +376,12 @@ public class CodeGenerator {
                 } else if (name.identifier.lexeme.equals("inputNum")){
                     // circumvents java nextLine() issue
                     return "Double.parseDouble(_in.nextLine())";
+                } else if (name.identifier.lexeme.equals("fayzan")){
+                    return "Fun.fayzanEgg()";
+                } else if (name.identifier.lexeme.equals("ithamar")){
+                    return "Fun.ithamarEgg()";
+                } else if (name.identifier.lexeme.equals("clock")){
+                    return "(System.nanoTime() / 1000000000.0)";
                 }
                 
                 
@@ -375,24 +404,46 @@ public class CodeGenerator {
             String opStr = localExpr.operator.lexeme;
 
             if (resolver.prune(localExpr.leftType) instanceof ListType && resolver.prune(localExpr.rightType) instanceof ListType){
+                
+                if (resolver.getBaseType(resolver.prune(localExpr.inferredType)) == PrimitiveType.NUMBER){
+                    if (opStr.equals("+")){
+                        return "ChppNumArray.addElements(" + leftStr + ", " + rightStr + ")";
+                    } else if (opStr.equals("-")){
+                        return "ChppNumArray.subElements(" + leftStr + ", " + rightStr + ")";
+                    } else if (opStr.equals("*")){
+                        return "ChppNumArray.multElements(" + leftStr + ", " + rightStr + ")";
+                    } else if (opStr.equals("/")){
+                        return "ChppNumArray.divElements(" + leftStr + ", " + rightStr + ")";
+                    } else if (opStr.equals("@")){
+                        if (resolver.prune(localExpr.inferredType) == PrimitiveType.NUMBER){
+                            return "ChppNumArray.dot(" + leftStr + ", " + rightStr + ")";
+                        } else {
+                            return "ChppNumArray.matmul(" + leftStr + ", " + rightStr + ")";
+                        }
+                    }
+
+                    
+                }
+                
                 if (opStr.equals("+")){
                     return "ChppArray.addElements(" + leftStr + ", " + rightStr + ")";
-                } else if (opStr.equals("-")){
-                    return "ChppArray.subElements(" + leftStr + ", " + rightStr + ")";
-                } else if (opStr.equals("*")){
-                    return "ChppArray.multElements(" + leftStr + ", " + rightStr + ")";
-                } else if (opStr.equals("/")){
-                    return "ChppArray.divElements(" + leftStr + ", " + rightStr + ")";
                 }
             } else if (resolver.prune(localExpr.leftType) instanceof ListType || resolver.prune(localExpr.rightType) instanceof ListType) {
+                
+                if (resolver.getBaseType(resolver.prune(localExpr.inferredType)) == PrimitiveType.NUMBER){
+                    if (opStr.equals("+")){
+                        return "ChppNumArray.addScalar(" + leftStr + ", " + rightStr + ")";
+                    } else if (opStr.equals("-")){
+                        return "ChppNumArray.subScalar(" + leftStr + ", " + rightStr + ")";
+                    } else if (opStr.equals("*")){
+                        return "ChppNumArray.multScalar(" + leftStr + ", " + rightStr + ")";
+                    } else if (opStr.equals("/")){
+                        return "ChppNumArray.divScalar(" + leftStr + ", " + rightStr + ")";
+                    }
+                }
+
                 if (opStr.equals("+")){
                     return "ChppArray.addScalar(" + leftStr + ", " + rightStr + ")";
-                } else if (opStr.equals("-")){
-                    return "ChppArray.subScalar(" + leftStr + ", " + rightStr + ")";
-                } else if (opStr.equals("*")){
-                    return "ChppArray.multiplyScalar(" + leftStr + ", " + rightStr + ")";
-                } else if (opStr.equals("/")){
-                    return "ChppArray.divScalar(" + leftStr + ", " + rightStr + ")";
                 }
             }
 
@@ -401,21 +452,31 @@ public class CodeGenerator {
             }
             return leftStr + " " + opStr + " " + rightStr;
         } else if (expr instanceof AssignmentNode){
+
             AssignmentNode localExpr = (AssignmentNode) expr;
             if (localExpr.variable instanceof IndexNode node){
+                if (resolver.getBaseType(resolver.prune(node.inferredType)) == PrimitiveType.NUMBER){
+                    if (resolver.prune(node.inferredType) == PrimitiveType.NUMBER){
+                        return generateExpression(node.target) + ".setDouble((int)(" + generateExpression(node.index) + "), " + generateExpression(localExpr.value) + ")";
+                    } else {
+                        return generateExpression(node.target) + ".setSlice((int)(" + generateExpression(node.index) + "), " + generateExpression(localExpr.value) + ")";
+                    }
+                }
+                
                 return generateExpression(node.target) + ".set((int)" + generateExpression(node.index) + ", " + generateExpression(localExpr.value) + ")";
             }
             String leftStr = generateExpression(localExpr.variable);
             String rightStr = generateExpression(localExpr.value);
             String opStr = localExpr.modifier.lexeme;
             return leftStr + " " + opStr + " " + rightStr;
+
         } else if (expr instanceof UnaryNode){
             UnaryNode localExpr = (UnaryNode) expr;
 
 
             String rightStr = generateExpression(localExpr.right);
             if (localExpr.inferredType instanceof ListType){
-                return "ChppArray.negate(" + rightStr + ")";
+                return "ChppNumArray.multScalar(" + rightStr + ", -1)";
             }
             return localExpr.operator.lexeme + rightStr;
         } else if (expr instanceof GroupingNode){
@@ -432,8 +493,25 @@ public class CodeGenerator {
 
             String argsJoined = String.join(", ", args);
 
+            Type pruned = resolver.prune(localExpr.inferredType);
+            if (resolver.getBaseType(pruned) == PrimitiveType.NUMBER){
+                if (resolver.prune(((ListType) pruned).elementType) == PrimitiveType.NUMBER || localExpr.list.isEmpty()){
+                    return "ChppNumArray.from1D(" + argsJoined + ")";
+                } else {
+                    return "ChppNumArray.subArr(" + argsJoined + ")";
+                }
+            }
             return "new ChppArray(" + argsJoined + ")";
         } else if (expr instanceof IndexNode localExpr){
+            
+            Type pruned = resolver.prune(localExpr.inferredType);
+            if (resolver.getBaseType(pruned) == PrimitiveType.NUMBER){
+                if (pruned == PrimitiveType.NUMBER){
+                    return generateExpression(localExpr.target) + ".getDouble((int)(" + generateExpression(localExpr.index) + "))";
+                } else {
+                    return generateExpression(localExpr.target) + ".getSlice((int)(" + generateExpression(localExpr.index) + "))";
+                }
+            }
             return "((" + typeString(localExpr.inferredType) + ")" + generateExpression(localExpr.target) + ".get((int)(" + generateExpression(localExpr.index) + ")))";
         }
 
@@ -458,6 +536,9 @@ public class CodeGenerator {
                 return "double";
             }
         } else if (type instanceof ListType){
+            if (resolver.getBaseType(type) == PrimitiveType.NUMBER){
+                return "ChppNumArray";
+            }
             return "ChppArray";
         } else if (type instanceof FunctionType funType){
             String newName = "Fn_" + resolver.mangle(type);

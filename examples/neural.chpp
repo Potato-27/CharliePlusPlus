@@ -1,0 +1,127 @@
+fun sigmoid(x) = 1 / (1 + 2.718281828459045 ^ (-x))
+
+fun dsigmoid(s) = s * (1 - s)
+
+fun map2D(mat, rows, cols, fn) {
+    let out = mat * 0
+    for r in 0...rows - 1 {
+        for c in 0...cols - 1 {
+            out[r][c] = fn(mat[r][c])
+        }
+    }
+    return out
+}
+
+fun transpose4x2(m, i0, i1, i2, i3) = [
+    [m[i0][i0], m[i1][i0], m[i2][i0], m[i3][i0]],
+    [m[i0][i1], m[i1][i1], m[i2][i1], m[i3][i1]]
+]
+
+fun transpose4x3(m, i0, i1, i2, i3) = [
+    [m[i0][i0], m[i1][i0], m[i2][i0], m[i3][i0]],
+    [m[i0][i1], m[i1][i1], m[i2][i1], m[i3][i1]],
+    [m[i0][i2], m[i1][i2], m[i2][i2], m[i3][i2]]
+]
+
+fun transpose3x1(m, i0, i1, i2) = [
+    [m[i0][i0], m[i1][i0], m[i2][i0]]
+]
+
+fun mseLoss(errMat, i0, i1, i2, i3) {
+    let col = [errMat[i0][i0], errMat[i1][i0], errMat[i2][i0], errMat[i3][i0]]
+    return (col @ col) / 4
+}
+
+fun main() {
+    let start = clock()
+
+    let i0 = 0
+    let i1 = 1
+    let i2 = 2
+    let i3 = 3
+
+    let z = 0.0
+    let o = 1.0
+
+    print("====================================================")
+    print("   CHARLIE++ NEURAL NETWORK: LEARNING XOR VIA '@'   ")
+    print("====================================================")
+
+    // 4x2 XOR input matrix
+    let X = [
+        [z, z],
+        [z, o],
+        [o, z],
+        [o, o]
+    ]
+
+    // 4x1 XOR target matrix
+    let Y = [
+        [z],
+        [o],
+        [o],
+        [z]
+    ]
+
+    // 2x3 hidden weights & 3x1 output weights
+    let w1_00 = 0.45
+    let w1_01 = -0.32
+    let w1_02 = 0.78
+    let w1_10 = -0.61
+    let w1_11 = 0.54
+    let w1_12 = -0.27
+
+    let W1 = [
+        [w1_00, w1_01, w1_02],
+        [w1_10, w1_11, w1_12]
+    ]
+
+    let w2_0 = 0.65
+    let w2_1 = -0.82
+    let w2_2 = 0.41
+
+    let W2 = [
+        [w2_0],
+        [w2_1],
+        [w2_2]
+    ]
+
+    let lr = 1.5
+    let XT = transpose4x2(X, i0, i1, i2, i3)
+
+    print("Initial predictions (before training):")
+    let h0 = map2D(X @ W1, 4, 3, sigmoid)
+    let p0 = map2D(h0 @ W2, 4, 1, sigmoid)
+    print(p0)
+    print("Initial MSE Loss = " + mseLoss(Y - p0, i0, i1, i2, i3))
+    print("")
+
+    // 2,000 epochs of backpropagation using @ and dot products
+    for epoch in 1...20000 {
+        let hidden = map2D(X @ W1, 4, 3, sigmoid)
+        let pred   = map2D(hidden @ W2, 4, 1, sigmoid)
+
+        let outputError = Y - pred
+        let dOut = outputError * map2D(pred, 4, 1, dsigmoid)
+
+        let hiddenError = dOut @ transpose3x1(W2, i0, i1, i2)
+        let dHidden = hiddenError * map2D(hidden, 4, 3, dsigmoid)
+
+        W2 = W2 + lr * (transpose4x3(hidden, i0, i1, i2, i3) @ dOut)
+        W1 = W1 + lr * (XT @ dHidden)
+
+        if epoch == 500 | epoch == 1000 | epoch == 2000 {
+            print("Epoch " + epoch + " -> Loss = " + mseLoss(outputError, i0, i1, i2, i3))
+        }
+    }
+
+    let finalHidden = map2D(X @ W1, 4, 3, sigmoid)
+    let finalPred   = map2D(finalHidden @ W2, 4, 1, sigmoid)
+
+    print("")
+    print("Trained XOR predictions (target: 0, 1, 1, 0):")
+    print(finalPred)
+    print("====================================================")
+    let elapsed = clock() - start
+    print("Program took " + elapsed + " seconds from start to finish (runtime)")
+}

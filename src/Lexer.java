@@ -47,6 +47,7 @@ public class Lexer{
             case ';' -> addToken(TokenType.SEMICOLON);
             case '%' -> addToken(TokenType.MOD);
             case '^' -> addToken(TokenType.EXPONENT);
+            case '@' -> addToken(TokenType.AT);
             case '/' -> {
                 if (peek() == '/') {
                     advance(); 
@@ -121,7 +122,6 @@ public class Lexer{
             case "while" -> tokens.add(new Token(temp, TokenType.WHILE, null, line));
             case "return" -> tokens.add(new Token(temp, TokenType.RETURN, null, line));
             case "fun" -> tokens.add(new Token(temp, TokenType.FUNCTION, null, line));
-            case "fayzan" -> tokens.add(new Token(temp, TokenType.FAYZAN, null, line));
             case "class" -> tokens.add(new Token(temp, TokenType.CLASS, null, line));
             case "let" -> tokens.add(new Token(temp, TokenType.LET, null, line));
             case "none" -> tokens.add(new Token(temp, TokenType.NULL, null, line));

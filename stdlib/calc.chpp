@@ -4,7 +4,7 @@ fun derive(f, x) {
     let left = f(x - h)
     let right = f(x + h)
 
-    // apparently a number is not equal to itself if its not a number thats pretty cool
+    // checking if f(x-h) is NaN
     if left != left {
         let center = f(x)
         if center != center | right != right {
@@ -12,6 +12,7 @@ fun derive(f, x) {
         }
         return (right - center) / h
     }
+
 
     if right != right {
         let center = f(x)
@@ -22,4 +23,21 @@ fun derive(f, x) {
     }
 
     return (right - left) / (2h)
+}
+
+fun integrate(f, a, b){
+    let n = 10000
+    let step = (b - a) / n
+    let sum = 0
+    for i in 0...n {
+        if i == 0 | i == n {
+            sum = sum + f(i * step + a)
+        } else if i % 2 == 0 {
+            sum = sum + 2f(i * step + a)
+        } else {
+            sum = sum + 4f(i * step + a)
+        }
+    }
+    return (step / 3) * sum
+
 }

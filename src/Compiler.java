@@ -23,7 +23,9 @@ public class Compiler {
             outDir.mkdirs();
 
             File mainJava = new File(outDir, "Main.java");
-            File runtimeArray = new File(baseDir, "runtime/ChppArray.java");
+            File runtimeArray1 = new File(baseDir, "runtime/ChppArray.java");
+            File runtimeArray2 = new File(baseDir, "runtime/Fun.java");
+            File runtimeArray3 = new File(baseDir, "runtime/ChppNumArray.java");
 
             // 1. Lex -> Parse -> TypeResolve -> Emit out/Main.java
             Lexer lexer = new Lexer(fileContent);
@@ -45,7 +47,9 @@ public class Compiler {
                 "javac",
                 "-d", outDir.getAbsolutePath(),
                 mainJava.getAbsolutePath(),
-                runtimeArray.getAbsolutePath()
+                runtimeArray1.getAbsolutePath(),
+                runtimeArray2.getAbsolutePath(),
+                runtimeArray3.getAbsolutePath()
             );
             compilePb.inheritIO();
             int compileExit = compilePb.start().waitFor();

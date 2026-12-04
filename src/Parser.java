@@ -378,7 +378,7 @@ public class Parser {
     public Expr factor(){
         Expr expr = unary();
 
-        while (match(TokenType.STAR, TokenType.SLASH, TokenType.MOD)){
+        while (match(TokenType.STAR, TokenType.SLASH, TokenType.MOD, TokenType.AT)){
             Token operator = previous();
             Expr right = unary();
             expr = new BinaryNode(expr, right, operator);

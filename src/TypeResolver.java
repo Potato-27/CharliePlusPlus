@@ -28,10 +28,10 @@ public class TypeResolver {
         this.globalEnv = this.environment;
 
         // setting up built-in functions (e.g. print, sin) 
-        List<Type> printArgs = new ArrayList<>();
-        printArgs.add(newVariable(Constraint.ANY));
-        this.environment.define("print", new FunctionType(printArgs, PrimitiveType.VOID));
 
+
+        
+        // math functions
         List<Type> sinArgs = new ArrayList<>();
         sinArgs.add(PrimitiveType.NUMBER);
         this.environment.define("sin", new FunctionType(sinArgs, PrimitiveType.NUMBER));
@@ -72,14 +72,30 @@ public class TypeResolver {
         floorArgs.add(PrimitiveType.NUMBER);
         this.environment.define("floor", new FunctionType(floorArgs, PrimitiveType.NUMBER));
 
+        // math constants
+        this.environment.define("e", PrimitiveType.NUMBER);
+        this.environment.define("pi", PrimitiveType.NUMBER);
+        
+
+        // fun functions
+        this.environment.define("fayzan", new FunctionType(new ArrayList<>(), PrimitiveType.VOID));
+        this.environment.define("ithamar", new FunctionType(new ArrayList<>(), PrimitiveType.VOID)); 
+
+        // utility functions
+        List<Type> printArgs = new ArrayList<>();
+        printArgs.add(newVariable(Constraint.ANY));
+        this.environment.define("print", new FunctionType(printArgs, PrimitiveType.VOID));
+
+        this.environment.define("clock", new FunctionType(new ArrayList<>(), PrimitiveType.NUMBER));
+
         List<Type> inputStringArgs = new ArrayList<>();
         this.environment.define("inputString", new FunctionType(inputStringArgs, PrimitiveType.STRING));  
 
         List<Type> inputNumArgs = new ArrayList<>();
-        this.environment.define("inputNum", new FunctionType(inputNumArgs, PrimitiveType.NUMBER));  
+        this.environment.define("inputNum", new FunctionType(inputNumArgs, PrimitiveType.NUMBER)); 
 
-        this.environment.define("e", PrimitiveType.NUMBER);
-        this.environment.define("pi", PrimitiveType.NUMBER);
+
+        
 
 
     }
@@ -372,6 +388,32 @@ public class TypeResolver {
                 binaryNode.inferredType = resultType;
                 return resultType;
 
+            } else if (binaryNode.operator.lexeme.equals("@")){
+                Type resultType = newVariable(Constraint.ARITHMETIC);
+
+                
+
+                unify(leftType, new ListType(newVariable()));
+                unify(rightType, new ListType(newVariable()));
+
+                Type left = prune(leftType);
+                Type right = prune(rightType);
+
+                Type leftElem = prune(((ListType) left).elementType);
+                Type rightElem = prune(((ListType) right).elementType);
+
+                unify(left, doubleBase((ListType) left));
+                unify(right, doubleBase((ListType) right));
+                
+                if (leftElem == PrimitiveType.NUMBER && rightElem == PrimitiveType.NUMBER){
+                    unify(resultType, PrimitiveType.NUMBER);
+                    
+                } else {
+                    unify(resultType, left);
+                }
+
+                binaryNode.inferredType = resultType;
+                return resultType;
             } else if (List.of(">", "<", "<=", ">=").contains(binaryNode.operator.lexeme)){
                 
                 unify(leftType, PrimitiveType.NUMBER);
@@ -471,7 +513,9 @@ public class TypeResolver {
             for (Expr expr2 : listNode.list){
                 unify(elemType, resolveExpression(expr2));
             }
-            return new ListType(elemType);
+            ListType returnType = new ListType(elemType);
+            listNode.inferredType = returnType;
+            return returnType;
         } else if (expr instanceof IndexNode indexNode){
             Type targetType = resolveExpression(indexNode.target);
             Type indexType = resolveExpression(indexNode.index);

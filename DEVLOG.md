@@ -161,8 +161,20 @@ Recently schoolwork has been pretty draining and it's been eating all of my free
 
 ### the next steps
 - Charlie++ is approaching "completion", or at least the point where I want it to be. I'm going to be less structured with my remaining changes, but the main things I want to cover are as follows:
-- `@` operator and dot products. Right now `*` just multiplies element-wise or by scalars. Like numpy, `@` will do proper matric multiplication
+- `@` operator and dot products. Right now `*` just multiplies element-wise or by scalars. Like numpy, `@` will do proper matrix multiplication
 - Overhauling lists: right now lists use `ArrayList<Object>` which is slow and requires casting and Object boxing and stuff of the sort, so I will likely eventually change it to use java arrays instead of arraylists, because they are much faster.
 - Developing standard libraries: `/stdlib` is a new folder added which will host the standard libraries like `calc` which already has `calc.derive` in it which is fun, but it will be fun to continue coding in chpp and making functions for these standard libraries
 - And the next biggest step for the language: proper error handling and reporting. Covering every single edge case and everything, reporting lines, all of that. Everything so far has been on the happy path, making working syntax working, but soon comes the time for the sad path :( (I am actually kind of excited for it)
-- Also update README.md that thing is a fossil
+- Also update `README.md` that thing is a fossil
+
+## Entry 11: list overhaul
+
+### what's new
+- **double[] arrays:** now arrays utilize a flat `double[] data` java array and an `int[] shape` array (also `int[] strides` and `int offest`) for much faster speed and execution time for programs, particularly those involving a lot of matric math. `offset` is used to know which part of a list of data a specific array object is pointing to, like setting `row = arr[1]` the `row` variable still points to the same set of data and can modify it, but only can access its part of the data.
+- **@ operator:** now the native `@` operator can be used for dot products and matrix multiplication. I had a lot of fun making this bit, and it works for any N-D array, and the type resolver was adjusted to account for whether the operation will return a double or an array.
+- **Clock function:** added `clock()` which maps to the java `(System.nanoTime() / 1000000000.0)`, primarily for rading how fast and optimized programs can run.
+
+### the next steps
+- Still I need to fix the string concatenation issue for arrays
+- Next primary focus will likely be the error handling, starting with the lexer
+- The README also needs updating still
