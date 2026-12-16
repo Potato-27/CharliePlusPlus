@@ -172,9 +172,21 @@ Recently schoolwork has been pretty draining and it's been eating all of my free
 ### what's new
 - **double[] arrays:** now arrays utilize a flat `double[] data` java array and an `int[] shape` array (also `int[] strides` and `int offest`) for much faster speed and execution time for programs, particularly those involving a lot of matric math. `offset` is used to know which part of a list of data a specific array object is pointing to, like setting `row = arr[1]` the `row` variable still points to the same set of data and can modify it, but only can access its part of the data.
 - **@ operator:** now the native `@` operator can be used for dot products and matrix multiplication. I had a lot of fun making this bit, and it works for any N-D array, and the type resolver was adjusted to account for whether the operation will return a double or an array.
-- **Clock function:** added `clock()` which maps to the java `(System.nanoTime() / 1000000000.0)`, primarily for rading how fast and optimized programs can run.
+- **Clock function:** added `clock()` which maps to the java `(System.nanoTime() / 1000000000.0)`, primarily for reading how fast and optimized programs can run.
 
 ### the next steps
 - Still I need to fix the string concatenation issue for arrays
 - Next primary focus will likely be the error handling, starting with the lexer
 - The README also needs updating still
+
+## Entry 12: a bunch of stuff
+
+### what's new
+- **Assignment modifiers:** now convenient assignment modifiers like `+=` or `%=` can be used, including `@=`
+- **Error reporting for the lexer and parser:** Now there is a new `ErrorReporter.java` file to handle errors being thrown, and the parser uses a custom java error when parsing, and the lexer identifies anything odd, and prints them out all nicely (better than java does :P)
+- **New array built-ins:** added more built-in functions like `copy()` or `append()` for arrays, although it required a bit of a workaround in the typeresolver as these were the first built-ins to actually require lists aas their argument (I also added `sqrt()` and `abs()` idk why I didn't do that a while ago)
+- **linalg standard library:** A whole lot of progress on the `linalg` standard library, including the big `rref()` which was actually really interesting to learn about because in my math class we kinda just used it as a shortcut for solving 3-variable systems, but the math behind it was actually pretty neat I can't lie (im like a mathematician now)
+
+### los next steps
+- Add error reporting for the type resolver and patch up the remaining error reporting bugs for the perser and lexer, mostly edge cases and random balogne
+- I've been neglecting the original sad first child the `ChppArray` but I will make it so it can handle both strings and booleans, and string concatenation hopefully

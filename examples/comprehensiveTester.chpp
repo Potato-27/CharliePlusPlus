@@ -1,0 +1,206 @@
+import linalg
+import calc
+
+// ============================================================
+// CHARLIE++ HYPER-COMPREHENSIVE FEATURE DEMO
+// Exercises:
+//   - Implicit multiplication (2x, 2(x + 1), (a)(b), var(expr))
+//   - Built-in constants (e, pi) & math builtins (sqrt, abs, sin, cos, ln, log, floor, int)
+//   - Expression-bodied & piecewise functions
+//   - Template monomorphization (same function called on scalars, vectors, matrices)
+//   - First-class functions & higher-order interfaces (Fn_...)
+//   - Ranges (a...b), `where` filters, `for x in arr`, `while`, `break`, `continue`
+//   - N-D strided numeric arrays (ChppNumArray), indexing, negative indices, copy, append, concat, shape, dim
+//   - Vector dot product (@), matrix multiply (@), scalar & elementwise broadcasting
+//   - `linalg` stdlib (zeros, ones, identity, diag, transpose, norm, normalize, rref, rank, solve)
+//   - `calc` stdlib (derive, integrate)
+//   - Live timing with clock()
+// ============================================================
+
+// 1. Expression-bodied & piecewise math functions
+fun poly(x) = 3x^2 - 2x + 5
+fun relu(x) = if x < 0 { 0.0 } else { x }
+fun clamp(x, lo, hi) = if x < lo { lo } else if x > hi { hi } else { x }
+fun stepLabel(x) = if x < 0 { -1.0 } else if x == 0 { 0.0 } else { 1.0 }
+
+// 2. Polymorphic template functions (monomorphized per call-site type!)
+fun affine(x, scale, shift) = x * scale + shift
+fun applyTwice(f, x) = f(f(x))
+fun mapVec(v, n, fn) {
+    let out = copy(v)
+    for i in 0...n - 1 {
+        out[i] = fn(v[i])
+    }
+    return out
+}
+
+// 3. Sum a 1D numeric array using `for x in arr` iteration
+fun sumVec(v) {
+    let total = 0.0
+    for item in v {
+        total = total + item
+    }
+    return total
+}
+
+// 4. Filter and sum only even numbers in a range using `where` + `continue`/`break`
+fun sumFilteredRange(limit) {
+    let acc = 0.0
+    for n in 1...limit where n % 2 == 0 {
+        if n == 6 {
+            continue
+        }
+        if n > 14 {
+            break
+        }
+        acc = acc + n
+    }
+    return acc
+}
+
+fun section(title) {
+    print("")
+    print("=== " + title + " ===")
+}
+
+fun main() {
+    let start = clock()
+
+    print("============================================================")
+    print("             CHARLIE++ FULL LANGUAGE SHOWCASE               ")
+    print("============================================================")
+
+    // --------------------------------------------------------
+    section("1. Whiteboard Math & Implicit Multiplication")
+    // --------------------------------------------------------
+    let x = 4.0
+    let a = 3.0
+    let b = 5.0
+    print("poly(4) = 3x^2 - 2x + 5          -> " + poly(x))
+    print("2(x + 1)                         -> " + 2(x + 1))
+    print("(a + 1)(b - 1)                   -> " + (a + 1)(b - 1))
+    print("a(b + 2) via local var call      -> " + a(b + 2))
+    print("e^(ln(7))                        -> " + (e ^ ln(7.0)))
+    print("sin(pi / 2)^2 + cos(pi / 3)^2    -> " + (sin(pi / 2.0) ^ 2 + cos(pi / 3.0) ^ 2))
+    print("log(1000), floor(3.9), int(-2.8) -> " + log(1000.0) + ", " + floor(3.9) + ", " + int(-2.8))
+
+    // --------------------------------------------------------
+    section("2. Piecewise, Higher-Order & Calculus (`import calc`)")
+    // --------------------------------------------------------
+    print("relu(-3.5), relu(2.5)            -> " + relu(-3.5) + ", " + relu(2.5))
+    print("clamp(15, 0, 10)                 -> " + clamp(15.0, 0.0, 10.0))
+    print("stepLabel(-2), (0), (9)          -> " + stepLabel(-2.0) + ", " + stepLabel(0.0) + ", " + stepLabel(9.0))
+    print("applyTwice(poly, 1.0)            -> " + applyTwice(poly, 1.0))
+    print("calc.derive(poly, 4.0) [ex: 22]  -> " + calc.derive(poly, 4.0))
+    print("calc.integrate(poly, 0, 3) [33]  -> " + calc.integrate(poly, 0.0, 3.0))
+
+    let rawVec = [-4.0, -0.5, 0.0, 2.5, 7.0]
+    print("mapVec(rawVec, 5, relu):")
+    print(mapVec(rawVec, 5, relu))
+
+    // --------------------------------------------------------
+    section("3. Template Monomorphization Across Ranks")
+    // --------------------------------------------------------
+    let sOut = affine(10.0, 2.0, 1.0)
+    let vOut = affine([1.0, 2.0, 3.0], 10.0, -5.0)
+    let mOut = affine([[1.0, 2.0], [3.0, 4.0]], 2.0, 100.0)
+    print("scalar affine                    -> " + sOut)
+    print("1D vector affine:")
+    print(vOut)
+    print("2D matrix affine:")
+    print(mOut)
+
+    // --------------------------------------------------------
+    section("4. Ranges, `where` Filters, Loops & Negative Indexing")
+    // --------------------------------------------------------
+    print("sumFilteredRange(20) [expected 50] -> " + sumFilteredRange(20))
+    print("sumVec(vOut)                       -> " + sumVec(vOut))
+    print("vOut[-1] (last element)            -> " + vOut[-1])
+
+    let grown = append([10.0, 20.0], 30.0)
+    let joined = concat(grown, [40.0, 50.0])
+    print("append + concat:")
+    print(joined)
+    print("shape(mOut) & dim(mOut) = " + dim(mOut) + ":")
+    print(shape(mOut))
+
+    // --------------------------------------------------------
+    section("5. 3D Tensors & Strided Indexing")
+    // --------------------------------------------------------
+    let tensor = [
+        [[1.0, 2.0], [3.0, 4.0]],
+        [[5.0, 6.0], [7.0, 8.0]]
+    ]
+    print("shape(tensor) & dim(tensor) = " + dim(tensor) + ":")
+    print(shape(tensor))
+    print("tensor[1]:")
+    print(tensor[1])
+    print("tensor[1][0][1]                  -> " + tensor[1][0][1])
+    print("tensor @ tensor (batched 2x2):")
+    print(tensor @ tensor)
+
+    // --------------------------------------------------------
+    section("6. Linear Algebra Standard Library (`import linalg`)")
+    // --------------------------------------------------------
+    let I3 = linalg.identity(3)
+    let D = linalg.diag([2.0, 5.0, 10.0])
+    let O = linalg.ones(2, 3)
+    print("identity(3):")
+    print(I3)
+    print("diag([2, 5, 10]):")
+    print(D)
+    print("shape(transpose(ones(2, 3))):")
+    print(shape(linalg.transpose(O)))
+
+    let u = [3.0, 4.0]
+    print("u @ u = " + (u @ u) + ", norm(u) = " + linalg.norm(u) + ", normalize(u):")
+    print(linalg.normalize(u))
+
+    let aug = [
+        [2.0, 1.0, -1.0, 8.0],
+        [-3.0, -1.0, 2.0, -11.0],
+        [-2.0, 1.0, 2.0, -3.0]
+    ]
+    print("rref(aug):")
+    print(linalg.rref(aug))
+    print("rank(aug)                        -> " + linalg.rank(aug))
+
+    let A = [
+        [2.0, 1.0, -1.0],
+        [-3.0, -1.0, 2.0],
+        [-2.0, 1.0, 2.0]
+    ]
+    let rhs = [8.0, -11.0, -3.0]
+    let sol = linalg.solve(A, rhs)
+    print("solve(A, rhs) [2, 3, -1]:")
+    print(sol)
+    print("residual check                   -> " + (A[0] @ sol) + ", " + (A[1] @ sol) + ", " + (A[2] @ sol))
+
+    // --------------------------------------------------------
+    section("7. Mini Gradient Descent on y = 3x - 2")
+    // --------------------------------------------------------
+    let xs = [1.0, 2.0, 3.0, 4.0, 5.0]
+    let ys = [1.0, 4.0, 7.0, 10.0, 13.0]
+    let w = 0.0
+    let bias = 0.0
+    let lr = 0.05
+
+    let epoch = 0
+    while epoch < 400 {
+        let pred = xs * w + bias
+        let err = pred - ys
+        let dw = (2.0 / 5.0) * (err @ xs)
+        let db = (2.0 / 5.0) * sumVec(err)
+        w = w - lr * dw
+        bias = bias - lr * db
+        epoch = epoch + 1
+    }
+    print("Learned slope w (~3.0)           -> " + w)
+    print("Learned bias  b (~-2.0)          -> " + bias)
+
+    let elapsed = clock() - start
+    print("")
+    print("============================================================")
+    print("Completed full showcase in " + elapsed + " s")
+    print("============================================================")
+}

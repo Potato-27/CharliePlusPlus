@@ -164,22 +164,6 @@ public class CodeGenerator {
         }
     }
 
-    // method that handles the declaration of functions within classes (does not include "static")
-    public void generateLocalFunction(FunDeclNode node, StringBuilder buffer){
-        buffer.append("\tpublic void " + node.name.lexeme + "(");
-        
-        for (int i = 0; i < node.parameters.size(); i++){
-            String typeStr = typeString(currentEnv.lookup(node.parameters.get(i).lexeme));
-            buffer.append(typeStr + " " + node.parameters.get(i).lexeme);
-            if (i < node.parameters.size()-1){
-                buffer.append(", ");
-            }
-        }
-        buffer.append(")");
-
-        generateStatement(node.block, buffer, false);
-    }
-
     // general method that handles the transcription of any and all statements, testing each statements it is called on to see what type and acting accordingly
     public void generateStatement(Stmt node, StringBuilder buffer, boolean isElse){
         
@@ -297,6 +281,10 @@ public class CodeGenerator {
                 }
                 buffer.append("}");
             }
+        } else if (node instanceof BreakNode){
+            buffer.append("break;\n");
+        } else if (node instanceof ContinueNode){
+            buffer.append("continue;\n");
         }
     }
 
@@ -351,6 +339,10 @@ public class CodeGenerator {
 
                 if (name.identifier.lexeme.equals("print")){
                     return "System.out.println(" + argsJoined + ")";
+                } else if (name.identifier.lexeme.equals("sqrt")){
+                    return "Math.sqrt(" + argsJoined + ")";
+                } else if (name.identifier.lexeme.equals("abs")){
+                    return "Math.abs(" + argsJoined + ")";
                 } else if (name.identifier.lexeme.equals("sin")){
                     return "Math.sin(" + argsJoined + ")";
                 } else if (name.identifier.lexeme.equals("cos")){
@@ -382,6 +374,16 @@ public class CodeGenerator {
                     return "Fun.ithamarEgg()";
                 } else if (name.identifier.lexeme.equals("clock")){
                     return "(System.nanoTime() / 1000000000.0)";
+                } else if (name.identifier.lexeme.equals("copy")){
+                    return argsJoined + ".copy()";
+                } else if (name.identifier.lexeme.equals("append")){
+                    return "ChppNumArray.append(" + argsJoined + ")";
+                } else if (name.identifier.lexeme.equals("concat")){
+                    return "ChppNumArray.concat(" + argsJoined + ")";
+                } else if (name.identifier.lexeme.equals("shape")){
+                    return argsJoined + ".shape()";
+                } else if (name.identifier.lexeme.equals("dim")){
+                    return argsJoined + ".dim()";
                 }
                 
                 
@@ -467,8 +469,7 @@ public class CodeGenerator {
             }
             String leftStr = generateExpression(localExpr.variable);
             String rightStr = generateExpression(localExpr.value);
-            String opStr = localExpr.modifier.lexeme;
-            return leftStr + " " + opStr + " " + rightStr;
+            return leftStr + " = " + rightStr;
 
         } else if (expr instanceof UnaryNode){
             UnaryNode localExpr = (UnaryNode) expr;
@@ -485,7 +486,17 @@ public class CodeGenerator {
             String exprStr = generateExpression(localExpr.expression);
             return "(" + exprStr + ")";
         } else if (expr instanceof ListNode localExpr){
-            
+            Type base = resolver.prune(resolver.getBaseType(resolver.prune(localExpr.inferredType)));
+
+            if (localExpr.list.isEmpty()){
+                if (base == PrimitiveType.NUMBER){
+                    return "new ChppNumArray(new double[]{}, new int[]{0})";
+                } else {
+                    return "new ChppArray()";
+                }
+                
+            }
+
             List<String> args = new ArrayList<>();
             for (Expr argument : localExpr.list){
                 args.add(generateExpression(argument));

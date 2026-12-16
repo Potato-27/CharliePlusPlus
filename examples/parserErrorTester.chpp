@@ -1,0 +1,80 @@
+// 1. IMPORT ERRORS
+import
+import "math"
+
+// 2. VARIABLE DECLARATION & ASSIGNMENT ERRORS
+let
+let a 123
+let b =
+let c = 10 let d = 20
+x =
+10 = x
+
+// 3. FUNCTION DECLARATION ERRORS
+fun
+fun f1 {
+    return 1
+}
+fun f2(a b) {
+    return a
+}
+fun f3(a, ) {
+    return a
+}
+fun f4(x)
+fun f5(x) =
+
+// 4. IF / ELSE IF / ELSE ERRORS
+fun testIf(x) {
+    if {
+        print("missing cond")
+    }
+    if () {
+        print("empty parens")
+    }
+    if (x > 5 {
+        print("unclosed paren")
+    }
+    if x > 5
+        print("missing brace")
+    if x > 5 {
+        print("ok")
+    } else if {
+        print("else if missing cond")
+    } else
+        print("else missing brace")
+    else {
+        print("orphan else")
+    }
+}
+
+// 5. WHILE & FOR LOOP ERRORS
+fun testLoops(arr) {
+    while {
+        print("while missing cond")
+    }
+    while true
+        print("while missing brace")
+
+    for {
+        print("for missing var")
+    }
+    for i {
+        print("for missing in")
+    }
+    for i in {
+        print("for missing iterable")
+    }
+    for i in arr
+        print("for missing brace")
+}
+
+// 6. EXPRESSION, LIST & CALL ERRORS
+fun testExprs(fn) {
+    let badMath = 1 + * 2
+    let unclosedGroup = (1 + 2
+    let badCall = fn(1 2)
+    let trailingCommaCall = fn(1, )
+    let unclosedList = [1, 2, 3
+    let badIndex = badMath[
+}

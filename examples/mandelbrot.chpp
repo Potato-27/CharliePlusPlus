@@ -20,7 +20,7 @@ fun mandelIter(cx, cy) {
     let zi = 0
     let iter = 0
     let maxIter = 200
-    while iter < maxIter & ((zr * zr + zi * zi) / 10000) <= 40000 {
+    while iter < maxIter && ((zr * zr + zi * zi) / 10000) <= 40000 {
         let temp = ((zr * zr - zi * zi) / 10000) + cx
         zi = ((2 * zr * zi) / 10000) + cy
         zr = temp

@@ -28,7 +28,7 @@ public class ChppNumArray {
         }
     }
 
-    
+    // list creation methods
 
     public static ChppNumArray from1D(double...values){
         double[] newData = values;
@@ -72,6 +72,8 @@ public class ChppNumArray {
 
         return new ChppNumArray(newArr, newShape);
     }
+
+    // indexing methods
 
     public double getDouble(int index){
         if (index > shape[0]-1 && index >= 0){
@@ -162,6 +164,8 @@ public class ChppNumArray {
 
         return slice;
     }
+
+    // math methods
 
     public static ChppNumArray addScalar(double scalar, ChppNumArray arr){
         int arrSize = 1;
@@ -434,11 +438,129 @@ public class ChppNumArray {
 
             return new ChppNumArray(newData, newShape);
         }
-
-        
-
-        
     }
+
+    // utility methods
+    public ChppNumArray copy(){
+        int totalSize = 1;
+        for (int i = 0; i < shape.length; i++){
+            totalSize *= shape[i];
+        }
+        return new ChppNumArray(Arrays.copyOfRange(data, offset, offset + totalSize), shape.clone(), strides.clone(), 0);
+    }
+
+    public static ChppNumArray append(ChppNumArray arr1, ChppNumArray arr2){
+        if (arr1.shape.length - 1 != arr2.shape.length){
+            
+            if (arr1.shape[0] == 0){
+                return subArr(arr2);
+            }
+            
+            System.err.println("Mismatched array shapes for for array append");
+            System.exit(1);
+        }
+        for (int i = 0; i < arr2.shape.length; i++){
+            if (arr1.shape[i+1] != arr2.shape[i]){
+                System.err.println("Mismatched array shapes for for array append");
+                System.exit(1);
+            }
+        }
+        int arr1Size = 1;
+        for (int i : arr1.shape){
+            arr1Size *= i;
+        }
+
+        int arr2Size = 1;
+        for (int i : arr2.shape){
+            arr2Size *= i;
+        }
+
+        double[] newData = new double[arr1Size + arr2Size];
+
+        for (int i = 0; i < arr1Size; i++){
+            newData[i] = arr1.data[i + arr1.offset];
+        }
+
+        for (int i = 0; i < arr2Size; i++){
+            newData[i+arr1Size] = arr2.data[i + arr2.offset];
+        }
+
+        int[] newShape = arr1.shape.clone();
+        newShape[0] += 1;
+
+        return new ChppNumArray(newData, newShape);
+    }
+
+    public static ChppNumArray append(ChppNumArray arr1, double val){
+        if (arr1.shape.length != 1){
+            System.err.println("Needed 1D matrix for double append");
+            System.exit(1);
+        }
+
+        double[] newData = new double[arr1.shape[0] + 1];
+
+        for (int i = 0; i < arr1.shape[0]; i++){
+            newData[i] = arr1.data[arr1.offset + i];
+        }
+        newData[newData.length-1] = val;
+
+        int[] newShape = new int[1];
+        newShape[0] = arr1.shape[0]+1;
+
+        return new ChppNumArray(newData, newShape);
+    }
+
+    public static ChppNumArray concat(ChppNumArray arr1, ChppNumArray arr2){
+        if (arr1.shape.length != arr2.shape.length){
+            System.err.println("Mismatched array shapes for concatenation");
+            System.exit(1);
+        }
+        for (int i = 1; i < arr1.shape.length; i++){
+            if (arr1.shape[i] != arr2.shape[i]){
+                System.err.println("Mismatched array shapes for concatenation");
+                System.exit(1);
+            }
+        }
+
+        int[] newShape = arr1.shape.clone();
+        newShape[0] += arr2.shape[0];
+
+        int arr1Size = 1;
+        for (int i : arr1.shape){
+            arr1Size *= i;
+        }
+
+        int arr2Size = 1;
+        for (int i : arr2.shape){
+            arr2Size *= i;
+        }
+
+        double[] newData = new double[arr2Size + arr1Size];
+        for (int i = 0; i < arr1Size; i++){
+            newData[i] = arr1.data[arr1.offset + i];
+        }
+        for (int i = 0; i < arr2Size; i++){
+            newData[i+arr1Size] = arr2.data[arr2.offset + i];
+        }
+
+        return new ChppNumArray(newData, newShape);
+    }
+
+    public ChppNumArray shape(){
+        double[] newData = new double[shape.length];
+        for (int i = 0; i < shape.length; i++){
+            newData[i] = shape[i];
+        }
+        return new ChppNumArray(newData, new int[]{shape.length});
+    }
+
+    public double dim(){
+        return shape.length;
+    }
+
+
+
+
 
     @Override
     public String toString(){

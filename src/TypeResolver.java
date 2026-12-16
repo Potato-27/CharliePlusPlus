@@ -32,6 +32,14 @@ public class TypeResolver {
 
         
         // math functions
+        List<Type> sqrtArgs = new ArrayList<>();
+        sqrtArgs.add(PrimitiveType.NUMBER);
+        this.environment.define("sqrt", new FunctionType(sqrtArgs, PrimitiveType.NUMBER));
+
+        List<Type> absArgs = new ArrayList<>();
+        absArgs.add(PrimitiveType.NUMBER);
+        this.environment.define("abs", new FunctionType(absArgs, PrimitiveType.NUMBER));
+
         List<Type> sinArgs = new ArrayList<>();
         sinArgs.add(PrimitiveType.NUMBER);
         this.environment.define("sin", new FunctionType(sinArgs, PrimitiveType.NUMBER));
@@ -93,6 +101,25 @@ public class TypeResolver {
 
         List<Type> inputNumArgs = new ArrayList<>();
         this.environment.define("inputNum", new FunctionType(inputNumArgs, PrimitiveType.NUMBER)); 
+
+        /*
+        List<Type> copyArgs = new ArrayList<>();
+        Type copyElemType = newVariable(Constraint.ARITHMETIC);
+        copyArgs.add(new ListType(copyElemType));
+        this.environment.define("copy", new FunctionType(copyArgs, new ListType(copyElemType)));
+
+        List<Type> appendArgs = new ArrayList<>();
+        Type appendElemType = newVariable(Constraint.ARITHMETIC);
+        appendArgs.add(new ListType(appendElemType));
+        appendArgs.add(newVariable(Constraint.ARITHMETIC));
+        this.environment.define("append", new FunctionType(appendArgs, new ListType(appendElemType)));
+
+        List<Type> concatArgs = new ArrayList<>();
+        Type concatElemType = newVariable(Constraint.ARITHMETIC);
+        concatArgs.add(new ListType(concatElemType));
+        concatArgs.add(new ListType(concatElemType));
+        this.environment.define("concat", new FunctionType(concatArgs, new ListType(concatElemType)));
+        */
 
 
         
@@ -447,13 +474,44 @@ public class TypeResolver {
             return resolveExpression(groupingNode.expression);
         } else if (expr instanceof CallNode){
             CallNode callNode = (CallNode) expr;
+
+            String baseName = ((VariableNode) callNode.name).identifier.lexeme;
             
+            // handling built-in functions with required list arguments
+
+            if (baseName.equals("copy")) {
+                Type argType = resolveExpression(callNode.arguments.get(0));
+                Type elem = newVariable(Constraint.ARITHMETIC);
+                unify(argType, new ListType(elem));
+                return argType;
+            } else if (baseName.equals("append")) {
+                Type listType = resolveExpression(callNode.arguments.get(0));
+                Type itemType = resolveExpression(callNode.arguments.get(1));
+                Type elem = newVariable(Constraint.ARITHMETIC);
+                unify(itemType, elem);
+                unify(listType, new ListType(elem));
+                return listType;
+            } else if (baseName.equals("concat")) {
+                Type list1 = resolveExpression(callNode.arguments.get(0));
+                Type list2 = resolveExpression(callNode.arguments.get(1));
+                Type elem = newVariable(Constraint.ARITHMETIC);
+                unify(list1, new ListType(elem));
+                unify(list2, new ListType(elem));
+                return list1;
+            } else if (baseName.equals("shape")) {
+                Type argType = resolveExpression(callNode.arguments.get(0));
+                unify(argType, new ListType(newVariable(Constraint.ARITHMETIC)));
+                return new ListType(PrimitiveType.NUMBER);
+            } else if (baseName.equals("dim")) {
+                Type argType = resolveExpression(callNode.arguments.get(0));
+                unify(argType, new ListType(newVariable(Constraint.ARITHMETIC)));
+                return PrimitiveType.NUMBER;
+            }
+
             List<Type> args = new ArrayList<>();
             for (Expr arg : callNode.arguments){
                 args.add(resolveExpression(arg));
-            }
-
-            String baseName = ((VariableNode) callNode.name).identifier.lexeme;
+            } 
 
 
             // if function parameter or local variable
@@ -487,7 +545,7 @@ public class TypeResolver {
                         unify(funType, globalEnv.lookup(funType.template));
                     }
                 }
-                callNode.name = new VariableNode(new Token(newName, TokenType.IDENTIFIER, null, 0));
+                callNode.name = new VariableNode(new Token(newName, TokenType.IDENTIFIER, null, 0, 0));
             }
 
             
@@ -507,7 +565,9 @@ public class TypeResolver {
             return valType;
         } else if (expr instanceof ListNode listNode){
             if (listNode.list.isEmpty()){
-                return new ListType(newVariable());
+                ListType returnType = new ListType(newVariable());
+                listNode.inferredType = returnType;
+                return returnType;
             }
             Type elemType = newVariable();
             for (Expr expr2 : listNode.list){
@@ -538,6 +598,7 @@ public class TypeResolver {
     // helper methods for lists
     //returns the base type of a list, like INT if the list passed is List<List<INT>>
     public Type getBaseType(Type t){
+        t = prune(t);
         while (t instanceof ListType list){
             t = prune(list.elementType);
         }
@@ -552,7 +613,7 @@ public class TypeResolver {
         }
         if (globalEnv.lookup(newName) == null){
             FunDeclNode template = templates.get(baseName);
-            FunDeclNode newNode = new FunDeclNode(new Token(newName, TokenType.IDENTIFIER, null, 0), (BlockNode)cloneStmt(template.block), template.parameters);
+            FunDeclNode newNode = new FunDeclNode(new Token(newName, TokenType.IDENTIFIER, null, 0, 0), (BlockNode)cloneStmt(template.block), template.parameters);
 
             Environment previousEnv = this.environment;
             this.environment = globalEnv;
@@ -571,7 +632,7 @@ public class TypeResolver {
                 newName += mangle(prune(arg));
             }
             if (!newName.equals(oldName)){
-                newNode.name = new Token(newName, TokenType.IDENTIFIER, null, 0);
+                newNode.name = new Token(newName, TokenType.IDENTIFIER, null, 0, 0);
                 if (globalEnv.lookup(newName) == null){
                     globalEnv.define(newName, funType);
                     specialFunctions.add(newNode);
@@ -894,6 +955,10 @@ public class TypeResolver {
             return new ExpressionStatementNode(cloneExpr(node.expression));
         } else if (stmt instanceof ForNode node){
             return new ForNode(node.variable, cloneExpr(node.iterable), (BlockNode)cloneStmt(node.block), cloneExpr(node.condition));
+        } else if (stmt instanceof BreakNode node){
+            return new BreakNode(node.keyword);
+        } else if (stmt instanceof ContinueNode node){
+            return new ContinueNode(node.keyword);
         }
         return null;
     }

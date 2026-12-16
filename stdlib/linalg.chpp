@@ -1,0 +1,147 @@
+// hello everyone
+// this is the linear algebra library
+// i dont know linear algebra yet tbh
+
+fun zeros(rows, columns){
+    let slice = []
+    let newList = []
+    for n in 1...columns {
+        slice = append(slice, 0)
+    }
+    for n in 1...rows {
+        newList = append(newList, slice)
+    }
+    return newList
+}
+
+fun ones(rows, columns){
+    return zeros(rows, columns) + 1
+}
+
+fun identity(n){
+
+    let newList = zeros(n, n)
+
+    for i in 0...n-1 {
+        newList[i][i] = 1
+    }
+
+    return newList
+}
+
+fun diag(list){
+    let newDim = shape(list)[0]
+    let newList = zeros(newDim, newDim)
+    for i in 0...newDim-1 {
+        newList[i][i] = list[i]
+    }
+    return newList
+}
+
+fun transpose(mat){
+    // check for if it is an empty 2d array
+    if shape(mat)[0] == 0 {
+        return []
+    }
+
+    let rows = shape(mat)[1]
+    let columns = shape(mat)[0]
+
+    let newList = zeros(rows, columns)
+
+    for i in 0...rows-1 {
+        for j in 0...columns-1 {
+            newList[i][j] = mat[j][i]
+        }
+    }
+    return newList
+}
+
+fun norm(vec){
+    return sqrt(vec @ vec)
+}
+
+fun normalize(vec){
+    return vec / norm(vec)
+}
+
+fun rref(mat){
+    if shape(mat)[0] == 0 {
+        return []
+    }
+    let rows = shape(mat)[0]
+    let columns = shape(mat)[1]
+    let A = copy(mat)
+
+    let lead = 0
+    for r in 0...rows-1 {
+
+        // swaps until pivot
+        if abs(A[r][lead]) < 0.000000001{
+            for i in 0...rows-1-r {
+                if !(abs(A[r+i][lead]) < 0.000000001){
+                    let swap = copy(A[r+i])
+                    A[r+i] = copy(A[r])
+                    A[r] = swap
+                    break
+                }
+            }
+        }
+
+        let pivot = A[r][lead]
+
+        A[r] = A[r] / pivot
+
+        for k in 0...rows-1 where k != r {
+            let factor = A[k][lead]
+            A[k] = A[k] - factor * A[r]
+        }
+
+        lead = lead + 1
+    }
+    return A
+}
+
+fun rank(mat){
+    if shape(mat)[0] == 0 {
+        return 0
+    }
+    let A = rref(mat)
+
+    let rows = shape(A)[0]
+    let columns = shape(A)[1]
+    let total = 0
+
+    for r in 0...rows-1 {
+        for c in 0...columns-1{
+            if !(abs(A[r][c]) < 0.000000001) {
+                total = total + 1
+                break
+            }
+        }
+    }
+
+    return total
+}
+
+fun solve(A, b){
+    let n = shape(A)[0]
+
+    if n == 0 || n != shape(A)[1] || n != shape(b)[0] {
+        return []
+    }
+    let mat = []
+
+    for i in 0...n-1 {
+        mat = append(mat, append(A[i], b[i]))
+    }
+
+    mat = rref(mat)
+    let vec = []
+
+    for i in 0...n-1 {
+        vec = append(vec, mat[i][n])
+    }
+    
+    return vec
+}

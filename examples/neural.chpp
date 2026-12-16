@@ -110,7 +110,7 @@ fun main() {
         W2 = W2 + lr * (transpose4x3(hidden, i0, i1, i2, i3) @ dOut)
         W1 = W1 + lr * (XT @ dHidden)
 
-        if epoch == 500 | epoch == 1000 | epoch == 2000 {
+        if epoch == 500 || epoch == 1000 || epoch == 2000 {
             print("Epoch " + epoch + " -> Loss = " + mseLoss(outputError, i0, i1, i2, i3))
         }
     }

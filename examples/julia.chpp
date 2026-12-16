@@ -19,7 +19,7 @@ fun juliaIter(zx, zy, cx, cy) {
     let iter = 0 
     let maxIter = 120 // Lowered slightly for faster rendering on a smaller canvas
     
-    while iter < maxIter & (zx * zx + zy * zy) <= 4.0 { 
+    while iter < maxIter && (zx * zx + zy * zy) <= 4.0 { 
         let temp = 0.0
         
         if iter % 2 == 0 {
@@ -57,7 +57,7 @@ fun rgbValues(iter) {
     if b < 0 { b = 0 } 
     if b > 255 { b = 255 } 
     
-    return "" + r + ";" + g + ";" + b 
+    return "" + int(r) + ";" + int(g) + ";" + int(b) 
 } 
 
 fun renderCoolJulia() { 

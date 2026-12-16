@@ -1,5 +1,6 @@
 import lexer.*;
 import nodes.*;
+import errors.*;
 import java.util.List;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -7,14 +8,25 @@ import java.util.Set;
 
 public class Parser {
     public List<Token> tokens;
+    private int current = 0;
+
+
+    public ErrorReporter reporter;
+
+    // I didn't actually know you could define classes like this but this is a good way of doing this
+    private static class ParseError extends RuntimeException {}
+
+
+    // names of built-in functions
     private Set<String> funNames = new HashSet<>(Set.of("print", "inputString", "inputNum", "ln", "log", 
-        "sin", "cos", "tan", "arcsin", "arccos", "arctan", "int", "floor"
+        "sin", "cos", "tan", "arcsin", "arccos", "arctan", "int", "floor", "copy", "append", "concat", "shape", "dim", "sqrt", "abs"
     ));
 
-    private int current = 0;
     
-    public Parser(List<Token> tokens){
+    
+    public Parser(List<Token> tokens, ErrorReporter reporter){
         this.tokens = tokens;
+        this.reporter = reporter;
     }
 
     // primary method called on the instantiated object, returning the list of nodes in which the file has been parsed to, iterates through the tokens from the lexer
@@ -26,21 +38,21 @@ public class Parser {
         }
         List<Token> newTokens = new ArrayList<>();
 
-
+        // implicit multiplication loop (if tokens "2" and "x" next to one another, inserts topken "*" between so 2x -> 2 * x)
         for (int i = 0; i < tokens.size(); i++){
             newTokens.add(tokens.get(i));
             if (i + 1 < tokens.size()){
                 if (tokens.get(i).type == TokenType.NUMBER && tokens.get(i+1).type == TokenType.LEFT_PAREN){
-                    newTokens.add(new Token("*", TokenType.STAR, null, tokens.get(i).line));
+                    newTokens.add(new Token("*", TokenType.STAR, null, tokens.get(i).line, tokens.get(i).column));
                 }
                 //if (tokens.get(i).type == TokenType.IDENTIFIER && tokens.get(i+1).type == TokenType.LEFT_PAREN && !funNames.contains(tokens.get(i).lexeme)){
                 //    newTokens.add(new Token("*", TokenType.STAR, null, tokens.get(i).line));
                 //}
                 if (tokens.get(i).type == TokenType.RIGHT_PAREN && (tokens.get(i+1).type == TokenType.NUMBER || tokens.get(i+1).type == TokenType.IDENTIFIER || tokens.get(i+1).type == TokenType.LEFT_PAREN)){
-                    newTokens.add(new Token("*", TokenType.STAR, null, tokens.get(i).line));
+                    newTokens.add(new Token("*", TokenType.STAR, null, tokens.get(i).line, tokens.get(i).column));
                 }
                 if (tokens.get(i).type == TokenType.NUMBER && tokens.get(i+1).type == TokenType.IDENTIFIER){
-                    newTokens.add(new Token("*", TokenType.STAR, null, tokens.get(i).line));
+                    newTokens.add(new Token("*", TokenType.STAR, null, tokens.get(i).line, tokens.get(i).column));
                 }
             }
             
@@ -55,7 +67,12 @@ public class Parser {
             if (match(TokenType.NEWLINE)){
                 continue;
             } else {
-                statements.add(declaration());
+                try {
+                    statements.add(declaration());
+                } catch (ParseError e){
+                    synchronize();
+                }
+                
             }
         }
 
@@ -72,8 +89,7 @@ public class Parser {
             if (match(TokenType.IDENTIFIER)){
                 return new ImportNode(previous());
             } else {
-                System.err.println("Expected identifier after import on line " + tokens.get(current).line);
-                return null;
+                throw error(previous(), "Expected identifier after keyword 'import'");
             }
         } else {
             return statement();
@@ -88,8 +104,7 @@ public class Parser {
         if (check(TokenType.IDENTIFIER)){
             name = advance();
         } else {
-            System.err.println("Temp error message varDeclaration()");
-            return null;
+            throw error(previous(), "Expected identifier after keyword 'let'");
         }
 
         if (match(TokenType.EQUAL)){
@@ -97,14 +112,16 @@ public class Parser {
         } else if (match(TokenType.NEWLINE, TokenType.EOF)){
             return new VarDeclNode(name);
         } else {
-            System.err.println("Temp error message");
-            return null;
+            if (peek().type == TokenType.IDENTIFIER || peek().type == TokenType.STRING || peek().type == TokenType.NUMBER || peek().type == TokenType.TRUE || peek().type == TokenType.FALSE || peek().type == TokenType.LEFT_PAREN){
+                throw error(peek(), "Expected token '=' before initializer for variable declaration");
+            }
+            throw error(peek(), "Expected newline or assignment after variable declaration");
         }
 
         if (match(TokenType.NEWLINE, TokenType.EOF)){
             return new VarDeclNode(name, initializer);
         } else {
-            return null;
+            throw error(peek(), "Expected newline after variable declaration");
         }
     }
 
@@ -117,32 +134,34 @@ public class Parser {
         if (check(TokenType.IDENTIFIER)){
             name = advance();
         } else {
-            System.err.println("Temp error message funDeclaration() (identifier)");
-            return null;
+            throw error(previous(), "Expected identifier after keyword 'fun'");
         }
 
         if (check(TokenType.LEFT_PAREN)){
             advance();
         } else {
-            System.err.println("Temp error message funDeclaration() (left paren)");
-            return null;
+            throw error(previous(), "Expected token '(' after function name");
         }
 
         if (check(TokenType.RIGHT_PAREN)){
             advance();
         } else if (match(TokenType.IDENTIFIER)){
             parameters.add(previous());
-            while (!check(TokenType.RIGHT_PAREN)){
-                if (match(TokenType.COMMA)){
-                    continue;
-                } else if (match(TokenType.IDENTIFIER)){
+            while (match(TokenType.COMMA)){
+                if (match(TokenType.IDENTIFIER)){
                     parameters.add(previous());
+                } else {
+                    throw error(previous(), "Expected identifier in parameters for function declaration");
                 }
             }
-            advance();
+            if (!match(TokenType.RIGHT_PAREN)){
+                if (check(TokenType.IDENTIFIER)){
+                    throw error(previous(), "Expected token ','");
+                }
+                throw error(previous(), "Expected token ')'");
+            }
         } else {
-            System.err.println("Temp error message funDeclaration() (right paren)");
-            return null;
+            throw error(previous(), "Expected token ')'");
         }
 
         if (match(TokenType.LEFT_BRACE)){
@@ -157,8 +176,7 @@ public class Parser {
             
             block = new BlockNode(statements);
         } else {
-            System.err.println("Temp error message funDeclaration() (brace)");
-            return null;
+            throw error(peek(), "Expected tokens '{' or '=' for function declaration");
         }
 
         return new FunDeclNode(name, block, parameters);
@@ -171,48 +189,42 @@ public class Parser {
         Stmt elseBlock = null;
 
         Expr condition = expression();
+        toNext();
 
-        if (match(TokenType.LEFT_BRACE)){
-            List<Stmt> stmts = new ArrayList<>();
-            stmts.add(new ReturnNode(expression()));
+        consume(TokenType.LEFT_BRACE, "Expected block after condition in piecewise declaration");
+
+        List<Stmt> stmts = new ArrayList<>();
+        toNext();
+        stmts.add(new ReturnNode(expression()));
+
+        toNext();
+        consume(TokenType.RIGHT_BRACE, "Expected token '}'");
+
+        ifBlock = new BlockNode(stmts);
+        
+        Token reportToken = previous();
+        toNext();
+        if (!match(TokenType.ELSE)){
+            throw error(reportToken, "'else' block required for piecewise function declaration");
+        }
+        toNext();
+
+        if (match(TokenType.IF)){
+            elseBlock = piecewise();
+        } else if (match(TokenType.LEFT_BRACE)){
+            List<Stmt> stmts1 = new ArrayList<>();
+            stmts1.add(new ReturnNode(expression()));
             if (match(TokenType.RIGHT_BRACE)){
-                ifBlock = new BlockNode(stmts);
+                elseBlock = new BlockNode(stmts1);
             } else {
                 System.err.println("piecewise error, missing right curly brace");
                 return null;
             }
         } else {
-            System.err.println("Temp error message statement() (IF2)");
-            return null;
+            throw error(peek(), "Expected block or if-else chain after token 'else'");
         }
-
-        if (match(TokenType.ELSE)){
-            if (match(TokenType.IF)){
-                elseBlock = piecewise();
-            } else if (match(TokenType.LEFT_BRACE)){
-                List<Stmt> stmts = new ArrayList<>();
-                stmts.add(new ReturnNode(expression()));
-                if (match(TokenType.RIGHT_BRACE)){
-                    elseBlock = new BlockNode(stmts);
-                } else {
-                    System.err.println("piecewise error, missing right curly brace");
-                    return null;
-                }
-            } else {
-                System.err.println("Temp error message statement() (ELSE)");
-                return null;
-            }
-        } else {
-            System.err.println("piecewise error, missing else statement");
-            return null;
-        }
-
 
         return new IfNode(condition, ifBlock, elseBlock);
-
-        
-
-
     }
 
     // checks whether the current token is a while or if keyword and accordingly returns a WhileNode or IfNode, otherwise calls expression() and returns an ExpressionStatementNode
@@ -220,24 +232,33 @@ public class Parser {
         if (match(TokenType.IF)){
             Stmt ifBlock = null;
             Stmt elseBlock = null;
+            Expr condition = null;
 
-            Expr condition = expression();
-
-            if (match(TokenType.LEFT_BRACE)){
-                ifBlock = block();
-            } else {
-                System.err.println("Temp error message statement() (IF2)");
-                return null;
+            try {
+                condition = expression();
+                toNext();
+                consume(TokenType.LEFT_BRACE, "Expected token '{' after if condition");
+            } catch (ParseError e){
+                while ((current + 1 < tokens.size()) && !check(TokenType.LEFT_BRACE) && !check(TokenType.RIGHT_BRACE)) {
+                    advance();
+                }
+                if (!match(TokenType.LEFT_BRACE)) {
+                    throw e;
+                }
             }
-
+            
+            ifBlock = block();
+            
+            toNext();
             if (match(TokenType.ELSE)){
+                Token elseToken = previous();
+                toNext();
                 if (check(TokenType.IF)){
                     elseBlock = statement();
                 } else if (match(TokenType.LEFT_BRACE)){
                     elseBlock = block();
                 } else {
-                    System.err.println("Temp error message statement() (ELSE)");
-                    return null;
+                    throw error(elseToken, "Expected block or else-if after token 'else'");
                 }
             }
 
@@ -248,11 +269,14 @@ public class Parser {
 
             Expr condition = expression();
 
+            Token reportToken = peek();
+
+            toNext();
+
             if (match(TokenType.LEFT_BRACE)){
                 block = block();
             } else {
-                System.err.println("Temp error message statement() (WHILE2)");
-                return null;
+                throw error(reportToken, "Expected block after while condition");
             }
 
             return new WhileNode(condition, block);
@@ -266,31 +290,39 @@ public class Parser {
             
             Stmt block = null;
             Expr condition = null;
-            Token variable = advance();
+
+
+            Token variable = consume(TokenType.IDENTIFIER, "Expected variable identifier");
+
             if (!match(TokenType.IN)){
-                System.err.println("Missing token IN");
-                return null;
+                throw error(peek(), "Expected keyword 'in' after for loop variable");
             }
             Expr range = expression();
             if (match(TokenType.WHERE)){
                 condition = expression();
             }
 
+            Token reportToken = peek();
+
+            toNext();
+
             if (match(TokenType.LEFT_BRACE)){
                 block = block();
             } else {
-                System.err.println("Temp error message statement() (FOR)");
-                return null;
+                throw error(reportToken, "Expected block after for loop statement");
             }
 
             return new ForNode(variable, range, (BlockNode)block, condition);
+        } else if (match(TokenType.BREAK)){
+            return new BreakNode(previous());
+        } else if (match(TokenType.CONTINUE)){
+            return new ContinueNode(previous());
         } else {
             Stmt stmt = new ExpressionStatementNode(expression());
             if (match(TokenType.NEWLINE, TokenType.EOF) || check(TokenType.RIGHT_BRACE)){
                 return stmt;
             } else {
-                System.err.println("Temp error message statement() (else)");
-                return null;
+                throw error(peek(), "expected newline after statement");
             }
         }
     }
@@ -312,8 +344,29 @@ public class Parser {
             if (expr instanceof VariableNode || expr instanceof IndexNode){
                 return new AssignmentNode(expr, modifier, value);
             } else {
-                System.err.println("Temp error message assignment() (variable)");
-                return null;
+                throw error(modifier, "Expected variable or indexed array for value assignment");
+            }
+        } else if (match(TokenType.PLUS_EQUAL, TokenType.MINUS_EQUAL, TokenType.STAR_EQUAL, TokenType.SLASH_EQUAL, TokenType.MOD_EQUAL, TokenType.EXPONENT_EQUAL, TokenType.AT_EQUAL)){
+            Token modifier = previous();
+            Expr value = expression();
+            if (expr instanceof VariableNode || expr instanceof IndexNode){
+                if (modifier.type == TokenType.PLUS_EQUAL){
+                    return new AssignmentNode(expr, modifier, new BinaryNode(expr, new GroupingNode(value), new Token("+", TokenType.PLUS, null, modifier.line, modifier.column)));
+                } else if (modifier.type == TokenType.MINUS_EQUAL){
+                    return new AssignmentNode(expr, modifier, new BinaryNode(expr, new GroupingNode(value), new Token("-", TokenType.MINUS, null, modifier.line, modifier.column)));
+                } else if (modifier.type == TokenType.STAR_EQUAL){
+                    return new AssignmentNode(expr, modifier, new BinaryNode(expr, new GroupingNode(value), new Token("*", TokenType.STAR, null, modifier.line, modifier.column)));
+                } else if (modifier.type == TokenType.SLASH_EQUAL){
+                    return new AssignmentNode(expr, modifier, new BinaryNode(expr, new GroupingNode(value), new Token("/", TokenType.SLASH, null, modifier.line, modifier.column)));
+                } else if (modifier.type == TokenType.MOD_EQUAL){
+                    return new AssignmentNode(expr, modifier, new BinaryNode(expr, new GroupingNode(value), new Token("%", TokenType.MOD, null, modifier.line, modifier.column)));
+                } else if (modifier.type == TokenType.EXPONENT_EQUAL){
+                    return new AssignmentNode(expr, modifier, new BinaryNode(expr, new GroupingNode(value), new Token("^", TokenType.EXPONENT, null, modifier.line, modifier.column)));
+                } else if (modifier.type == TokenType.AT_EQUAL){
+                    return new AssignmentNode(expr, modifier, new BinaryNode(expr, new GroupingNode(value), new Token("@", TokenType.AT, null, modifier.line, modifier.column)));
+                }
+            } else {
+                throw error(modifier, "Expected variable or indexed array for value assignment");
             }
         }
         return expr;
@@ -464,7 +517,7 @@ public class Parser {
                         }
 
                         if (match(TokenType.RIGHT_PAREN)){
-                            expr = new VariableNode(new Token(packageVar.lexeme + "__" + name.lexeme, TokenType.IDENTIFIER, null, name.line));
+                            expr = new VariableNode(new Token(packageVar.lexeme + "__" + name.lexeme, TokenType.IDENTIFIER, null, name.line, name.column));
                             expr = new CallNode(expr, arguments);
                         } else {
                             System.err.println("Temp error message call() (right paren)");
@@ -496,7 +549,7 @@ public class Parser {
                         }
 
                         if (match(TokenType.RIGHT_PAREN)){
-                            expr = new VariableNode(new Token(packageVar.lexeme + "__" + name.lexeme, TokenType.IDENTIFIER, null, name.line));
+                            expr = new VariableNode(new Token(packageVar.lexeme + "__" + name.lexeme, TokenType.IDENTIFIER, null, name.line, name.column));
                             expr = new CallNode(expr, arguments);
                         } else {
                             System.err.println("Temp error message call() (right paren)");
@@ -524,8 +577,7 @@ public class Parser {
             if (match(TokenType.RIGHT_PAREN)){
                 return node;
             } else {
-                System.err.println("Missing right parenthesis for grouping statement");
-                return null;
+                throw error(peek(), "Expected token ')'");
             }
         } else if (match(TokenType.LEFT_BRACK)){
             if (match(TokenType.RIGHT_BRACK)){
@@ -543,13 +595,14 @@ public class Parser {
             if (match(TokenType.RIGHT_BRACK)){
                 return new ListNode(elements);
             }else {
-                System.err.println("Temp error message primary() (right bracket)");
-                return null;
+                throw error(peek(), "Expected token ']'");
             }
 
         } else {
-            System.err.println("Temp error message in primary(): Stuck on token " + peek().type + " with text '" + peek().lexeme + "' on line: " + peek().line);
-            return null;
+            if (peek().type == TokenType.NEWLINE){
+                throw error(peek(), "Unexpected newline");
+            }
+            throw error(peek(), "Unexpected token '" + peek().lexeme + "'");
         }
     }
 
@@ -603,5 +656,37 @@ public class Parser {
             }
         }
         return false;
+    }
+
+    // error handling helpers
+    public ParseError error(Token token, String message){
+        reporter.report(ErrorPhase.PARSER, token, message);
+        return new ParseError();
+    }
+
+    public ParseError error(Token token, String message, String hint){
+        reporter.report(ErrorPhase.PARSER, token, message, hint);
+        return new ParseError();
+    }
+
+    public void synchronize(){
+        if (!(current+1 > tokens.size()-1)){
+            advance();
+        }
+        while (!List.of(TokenType.LET, TokenType.FUNCTION, TokenType.IF, TokenType.WHILE, TokenType.FOR, TokenType.IMPORT, TokenType.RETURN, TokenType.EOF, TokenType.NEWLINE, TokenType.RIGHT_BRACE).contains(peek().type)){
+            advance();
+        }
+        if (peek().type == TokenType.RIGHT_BRACE) {advance();}
+    }
+
+    public Token consume(TokenType type, String message){
+        if (check(type)){
+            return advance();
+        }
+        throw error(peek(), message);
+    }
+
+    public void toNext(){
+        while (match(TokenType.NEWLINE)) {}
     }
 }

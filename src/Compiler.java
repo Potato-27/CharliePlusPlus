@@ -27,12 +27,27 @@ public class Compiler {
             File runtimeArray2 = new File(baseDir, "runtime/Fun.java");
             File runtimeArray3 = new File(baseDir, "runtime/ChppNumArray.java");
 
+            ErrorReporter reporter = new ErrorReporter(inputFile.getName(), fileContent);
+
             // 1. Lex -> Parse -> TypeResolve -> Emit out/Main.java
-            Lexer lexer = new Lexer(fileContent);
+
+            // lexer
+            Lexer lexer = new Lexer(fileContent, reporter);
             List<Token> tokens = lexer.scanTokens();
 
-            Parser parser = new Parser(tokens);
+            // error handling between each step
+            if (reporter.errorPresent){
+                reporter.printAll();
+            }
+
+            // parser
+            Parser parser = new Parser(tokens, reporter);
             List<Stmt> parsedCode = parser.parse();
+
+            if (reporter.errorPresent){
+                reporter.printAll();
+            }
+            
 
             parsedCode = resolveImports(parsedCode, baseDir, inputFile);
 
@@ -107,7 +122,9 @@ public class Compiler {
                 try{
                     Set<String> functions = new HashSet<>();
                     String fileContent = Files.readString(modFile.toPath());
-                    Lexer lexer = new Lexer(fileContent);
+                    ErrorReporter reporter = new ErrorReporter(modFile.getName(), fileContent);
+
+                    Lexer lexer = new Lexer(fileContent, reporter);
                     List<Token> tokens = lexer.scanTokens();
 
                     for (int i = 0; i < tokens.size() - 1; i++) {
@@ -121,13 +138,13 @@ public class Compiler {
                         if (t.type == TokenType.IDENTIFIER && functions.contains(t.lexeme)) {
                             boolean afterDot = (i > 0 && tokens.get(i - 1).type == TokenType.DOT);
                             if (!afterDot) {
-                                tokens.set(i, new Token(modName + "__" + t.lexeme, t.type, t.literal, t.line));
+                                tokens.set(i, new Token(modName + "__" + t.lexeme, t.type, t.literal, t.line, t.column));
                             }
                         }
                     }
 
 
-                    Parser parser = new Parser(tokens);
+                    Parser parser = new Parser(tokens, reporter);
                     List<Stmt> parsedCode = parser.parse();
 
                     parsedCode = resolveImports(parsedCode, baseDir, modFile);
@@ -147,52 +164,6 @@ public class Compiler {
         }
         return result;
     }
-
-    /* 
-    public static void prefixCalls(Stmt stmt, String modName, Set<String> modFunctions, Set<String> locals){
-        if (stmt == null){
-            return;
-        } else if (stmt instanceof FunDeclNode node){
-            Set<String> funLocals = new HashSet<>(locals);
-            for (Token param : node.parameters){
-                funLocals.add(param.lexeme);
-            }
-            prefixCalls(node.block, modName, modFunctions, funLocals);
-        } else if (stmt instanceof BlockNode node){
-            Set<String> blockLocals = new HashSet<>(locals);
-            for (Stmt stmt2 : node.block){
-                prefixCalls(stmt2, modName, modFunctions, blockLocals);
-            }
-        } else if (stmt instanceof VarDeclNode node){
-            Set<String> varLocals = new HashSet<>(locals);
-            prefixExpr(node.initializer, modName, modFunctions, varLocals);
-            locals.add(node.identifier.lexeme);
-        } else if (stmt instanceof ForNode node){
-            Set<String> forLocals = new HashSet<>(locals);
-            forLocals.add(node.variable.lexeme);
-            prefixCalls(node.block, modName, modFunctions, forLocals);
-            prefixExpr(node.iterable, modName, modFunctions, forLocals);
-            prefixExpr(node.condition, modName, modFunctions, forLocals);
-        } else if (stmt instanceof IfNode node){
-            Set<String> newLocals = new HashSet<>(locals);
-            prefixCalls(node.trueStatement, modName, modFunctions, newLocals);
-            prefixCalls(node.falseStatement, modName, modFunctions, newLocals);
-            prefixExpr(node.condition, modName, modFunctions, newLocals);
-        } else if (stmt instanceof WhileNode node){
-            Set<String> newLocals = new HashSet<>(locals);
-            prefixCalls(node.trueStatement, modName, modFunctions, newLocals);
-            prefixExpr(node.condition, modName, modFunctions, newLocals);
-        } else if (stmt instanceof ExpressionStatementNode node){
-            Set<String> newLocals = new HashSet<>(locals);
-            prefixExpr(node.expression, modName, modFunctions, newLocals);
-        } else if (stmt instanceof AssignmentNode node){
-            Set<String> newLocals = new HashSet<>(locals);
-            prefixExpr(node.value, modName, modFunctions, newLocals);
-        } else if (stmt instanceof ReturnNode node){
-            Set<String> newLocals = new HashSet<>(locals);
-            prefixExpr(node.expression, modName, modFunctions, newLocals);
-        }
-    }*/
 
      
 

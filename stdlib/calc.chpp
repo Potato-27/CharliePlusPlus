@@ -7,7 +7,7 @@ fun derive(f, x) {
     // checking if f(x-h) is NaN
     if left != left {
         let center = f(x)
-        if center != center | right != right {
+        if center != center || right != right {
             return center 
         }
         return (right - center) / h
@@ -30,7 +30,7 @@ fun integrate(f, a, b){
     let step = (b - a) / n
     let sum = 0
     for i in 0...n {
-        if i == 0 | i == n {
+        if i == 0 || i == n {
             sum = sum + f(i * step + a)
         } else if i % 2 == 0 {
             sum = sum + 2f(i * step + a)

@@ -2,18 +2,23 @@ import java.util.ArrayList;
 import java.util.List;
 import lexer.Token;
 import lexer.TokenType;
+import errors.*;
 
 
 public class Lexer{
     private final String source;
     private final List<Token> tokens = new ArrayList<>();
+    public ErrorReporter reporter;
     
     private int start = 0;   // Points to the first character in the token being scanned
     private int current = 0; // Points to the character currently being looked at
     private int line = 1;
+    private int column = 1;
+    private int startCol = 1;
     
-    public Lexer(String source){
+    public Lexer(String source, ErrorReporter reporter){
         this.source = source;
+        this.reporter = reporter;
     }
     
     // method returing the list of tokens, iterates through every character, called from the instantiated Lexer object
@@ -23,13 +28,14 @@ public class Lexer{
             scanToken();
         }
         
-        tokens.add(new Token("", TokenType.EOF, null, line));
+        tokens.add(new Token("", TokenType.EOF, null, line, column));
         return tokens;
     }
     
 
     // primary logic method that reads the current character and reacts accordingly, adding simple tokens or referring to handler methods
     private void scanToken() {
+        startCol = column;
         char c = advance();
 
         switch (c) {
@@ -41,13 +47,13 @@ public class Lexer{
             case '[' -> addToken(TokenType.LEFT_BRACK);
             case ']' -> addToken(TokenType.RIGHT_BRACK);
             case ',' -> addToken(TokenType.COMMA);
-            case '+' -> addToken(TokenType.PLUS);
-            case '-' -> addToken(TokenType.MINUS);
-            case '*' -> addToken(TokenType.STAR);
+            case '+' -> operatorHandler();
+            case '-' -> operatorHandler();
+            case '*' -> operatorHandler();
             case ';' -> addToken(TokenType.SEMICOLON);
-            case '%' -> addToken(TokenType.MOD);
-            case '^' -> addToken(TokenType.EXPONENT);
-            case '@' -> addToken(TokenType.AT);
+            case '%' -> operatorHandler();
+            case '^' -> operatorHandler();
+            case '@' -> operatorHandler();
             case '/' -> {
                 if (peek() == '/') {
                     advance(); 
@@ -55,21 +61,35 @@ public class Lexer{
                         advance();
                     }
                 } else {
-                    addToken(TokenType.SLASH);
+                    operatorHandler();
                 }
             }
             case '.' -> {
                 if (peek() == '.' && peekNext() == '.'){
                     advance();
                     advance();
-                    tokens.add(new Token(source.substring(start, current), TokenType.ELLIPSES, null, line));
+                    tokens.add(new Token(source.substring(start, current), TokenType.ELLIPSES, null, line, column));
                 } else {
                     addToken(TokenType.DOT);
                 }
             }
 
-            case '|' -> tokens.add(new Token("||", TokenType.OR, null, line));
-            case '&' -> tokens.add(new Token("&&", TokenType.AND, null, line));
+            case '|' -> {
+                if (peek() == '|'){
+                    advance();
+                    tokens.add(new Token("||", TokenType.OR, null, line, column));
+                } else {
+                    reporter.report(ErrorPhase.LEXER, line, startCol, "Unexpected character '|'", "Did you mean '||'?");
+                }
+            }
+            case '&' ->{
+                if (peek() == '&'){
+                    advance();
+                    tokens.add(new Token("&&", TokenType.AND, null, line, column));
+                } else {
+                    reporter.report(ErrorPhase.LEXER, line, startCol, "Unexpected character '&'", "Did you mean '&&'?");
+                }
+            } 
             
             // special characters
             case '<' -> comparisonHandler();
@@ -79,21 +99,22 @@ public class Lexer{
             case '"' -> stringHandler();
                                 
             // skip spaces, tabs, increment line upon newline 
-            case ' ', '\r', '\t' -> {  }
-            case '\n' -> {line++; tokens.add(new Token("\n", TokenType.NEWLINE, '\n', line));}
+            case ' ', '\r', '\t' -> { }
+            case '\n' -> { tokens.add(new Token("\n", TokenType.NEWLINE, '\n', line, column)); line++; column = 1;}
     
             // referring to identifier and number handlers, or returning error if character is completely unrecognized
             default -> {if (isAlpha(c)){identifierHandler();} 
                         else if (isNumber(c)){numberHandler();}
-                        else {System.err.println("Line " + line + ": Unrecognized character '" + c + "'");}}
+                        else {reporter.report(ErrorPhase.LEXER, line, startCol, "Unrecognized character '" + c + "'");}}
         }
     }
     
 
     // specific handler methods for strings, identifiers and keyword identification, numerical values, and multiple-character comparisons like == or !=
     private void stringHandler(){
+
         if (current + 1 >= source.length()){
-            System.err.println("Line " + line + ": ClosingQuotationError '\"'");
+            reporter.report(ErrorPhase.LEXER, line, startCol, "Unterminated string literal");
             return;
         }
         char c = advance();
@@ -101,11 +122,11 @@ public class Lexer{
             if (current + 1 <= source.length()){
                 c = advance();
             } else {
-                System.err.println("Line " + line + ": ClosingQuotationError '" + c + "'");
+                reporter.report(ErrorPhase.LEXER, line, startCol, "Unterminated string literal");
                 return;
             }
         }
-        tokens.add(new Token(source.substring(start, current), TokenType.STRING, source.substring(start + 1, current-1), line));
+        tokens.add(new Token(source.substring(start, current), TokenType.STRING, source.substring(start + 1, current-1), line, startCol));
     }
 
     private void identifierHandler(){
@@ -116,23 +137,25 @@ public class Lexer{
         temp = source.substring(start, current);
         
         switch (temp){
-            case "if" -> tokens.add(new Token(temp, TokenType.IF, null, line));
-            case "else" -> tokens.add(new Token(temp, TokenType.ELSE, null, line));
-            case "for" -> tokens.add(new Token(temp, TokenType.FOR, null, line));
-            case "while" -> tokens.add(new Token(temp, TokenType.WHILE, null, line));
-            case "return" -> tokens.add(new Token(temp, TokenType.RETURN, null, line));
-            case "fun" -> tokens.add(new Token(temp, TokenType.FUNCTION, null, line));
-            case "class" -> tokens.add(new Token(temp, TokenType.CLASS, null, line));
-            case "let" -> tokens.add(new Token(temp, TokenType.LET, null, line));
-            case "none" -> tokens.add(new Token(temp, TokenType.NULL, null, line));
-            case "in" -> tokens.add(new Token(temp, TokenType.IN, null, line));
-            case "where" -> tokens.add(new Token(temp, TokenType.WHERE, null, line));
-            case "import" -> tokens.add(new Token(temp, TokenType.IMPORT, null, line));
+            case "if" -> tokens.add(new Token(temp, TokenType.IF, null, line, startCol));
+            case "else" -> tokens.add(new Token(temp, TokenType.ELSE, null, line, startCol));
+            case "for" -> tokens.add(new Token(temp, TokenType.FOR, null, line, startCol));
+            case "while" -> tokens.add(new Token(temp, TokenType.WHILE, null, line, startCol));
+            case "return" -> tokens.add(new Token(temp, TokenType.RETURN, null, line, startCol));
+            case "fun" -> tokens.add(new Token(temp, TokenType.FUNCTION, null, line, startCol));
+            case "class" -> tokens.add(new Token(temp, TokenType.CLASS, null, line, startCol));
+            case "let" -> tokens.add(new Token(temp, TokenType.LET, null, line, startCol));
+            case "none" -> tokens.add(new Token(temp, TokenType.NULL, null, line, startCol));
+            case "in" -> tokens.add(new Token(temp, TokenType.IN, null, line, startCol));
+            case "where" -> tokens.add(new Token(temp, TokenType.WHERE, null, line, startCol));
+            case "import" -> tokens.add(new Token(temp, TokenType.IMPORT, null, line, startCol));
+            case "break" -> tokens.add(new Token(temp, TokenType.BREAK, null, line, startCol));
+            case "continue" -> tokens.add(new Token(temp, TokenType.CONTINUE, null, line, startCol));
             // boolean literals
-            case "true" -> tokens.add(new Token(temp, TokenType.BOOLEAN, true, line));
-            case "false" -> tokens.add(new Token(temp, TokenType.BOOLEAN, false, line));
+            case "true" -> tokens.add(new Token(temp, TokenType.BOOLEAN, true, line, startCol));
+            case "false" -> tokens.add(new Token(temp, TokenType.BOOLEAN, false, line, startCol));
             // identifier
-            default -> tokens.add(new Token(temp, TokenType.IDENTIFIER, null, line));
+            default -> tokens.add(new Token(temp, TokenType.IDENTIFIER, null, line, startCol));
         }
         
 
@@ -143,10 +166,10 @@ public class Lexer{
         if (current <= source.length()-1 && source.charAt(current) == '='){
             advance();
             switch (source.charAt(current-2)){
-                case '=' -> tokens.add(new Token(source.substring(start, current), TokenType.EQUAL_EQUAL, null, line));
-                case '>' -> tokens.add(new Token(source.substring(start, current), TokenType.GREATER_EQUAL, null, line));
-                case '<' -> tokens.add(new Token(source.substring(start, current), TokenType.LESS_EQUAL, null, line));
-                case '!' -> tokens.add(new Token(source.substring(start, current), TokenType.NOT_EQUAL, null, line));
+                case '=' -> tokens.add(new Token(source.substring(start, current), TokenType.EQUAL_EQUAL, null, line, startCol));
+                case '>' -> tokens.add(new Token(source.substring(start, current), TokenType.GREATER_EQUAL, null, line, startCol));
+                case '<' -> tokens.add(new Token(source.substring(start, current), TokenType.LESS_EQUAL, null, line, startCol));
+                case '!' -> tokens.add(new Token(source.substring(start, current), TokenType.NOT_EQUAL, null, line, startCol));
             }
         } else {
             char c = source.charAt(current-1);
@@ -155,6 +178,33 @@ public class Lexer{
                 case '>' -> addToken(TokenType.GREATER);
                 case '<' -> addToken(TokenType.LESS);
                 case '!' -> addToken(TokenType.NOT);
+            }
+        }
+        
+    }
+
+    private void operatorHandler(){
+        if (current <= source.length()-1 && source.charAt(current) == '='){
+            advance();
+            switch (source.charAt(current-2)){
+                case '+' -> tokens.add(new Token(source.substring(start, current), TokenType.PLUS_EQUAL, null, line, startCol));
+                case '-' -> tokens.add(new Token(source.substring(start, current), TokenType.MINUS_EQUAL, null, line, startCol));
+                case '*' -> tokens.add(new Token(source.substring(start, current), TokenType.STAR_EQUAL, null, line, startCol));
+                case '/' -> tokens.add(new Token(source.substring(start, current), TokenType.SLASH_EQUAL, null, line, startCol));
+                case '%' -> tokens.add(new Token(source.substring(start, current), TokenType.MOD_EQUAL, null, line, startCol));
+                case '^' -> tokens.add(new Token(source.substring(start, current), TokenType.EXPONENT_EQUAL, null, line, startCol));
+                case '@' -> tokens.add(new Token(source.substring(start, current), TokenType.AT_EQUAL, null, line, startCol));
+            }
+        } else {
+            char c = source.charAt(current-1);
+            switch (c){
+                case '+' -> addToken(TokenType.PLUS);
+                case '-' -> addToken(TokenType.MINUS);
+                case '*' -> addToken(TokenType.STAR);
+                case '/' -> addToken(TokenType.SLASH);
+                case '%' -> addToken(TokenType.MOD);
+                case '^' -> addToken(TokenType.EXPONENT);
+                case '@' -> addToken(TokenType.AT);
             }
         }
         
@@ -173,12 +223,12 @@ public class Lexer{
                 advance();
             }
             temp = source.substring(start, current);
-            tokens.add(new Token(temp, TokenType.NUMBER, Double.parseDouble(temp), line));
+            tokens.add(new Token(temp, TokenType.NUMBER, Double.parseDouble(temp), line, startCol));
             return;
         }
         temp = source.substring(start, current);
         
-        tokens.add(new Token(temp, TokenType.NUMBER, Integer.parseInt(temp), line));
+        tokens.add(new Token(temp, TokenType.NUMBER, Integer.parseInt(temp), line, startCol));
         
     }
 
@@ -210,13 +260,15 @@ public class Lexer{
     
     private void addToken(TokenType type, Object literal) {
         String text = source.substring(start, current);
-        tokens.add(new Token(text, type, literal, line));
+        tokens.add(new Token(text, type, literal, line, column));
     }
     
 
     // navigational helper methods for iterating through the text file
     private char advance() {
+        column++;
         return source.charAt(current++);
+
     }
 
     private char peek(){
