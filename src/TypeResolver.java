@@ -2,6 +2,7 @@ import nodes.*;
 import environment.*;
 import lexer.Token;
 import lexer.TokenType;
+import errors.*;
 
 import java.util.List;
 import java.util.ArrayList;
@@ -20,10 +21,13 @@ public class TypeResolver {
     private Type currentReturnType = null;
     private Map<String, FunDeclNode> templates = new HashMap<>();
     private List<FunDeclNode> specialFunctions = new ArrayList<>();
+    private Token currentToken;
+    public ErrorReporter reporter;
     
 
-    public TypeResolver(List<Stmt> parsedCode){
+    public TypeResolver(List<Stmt> parsedCode, ErrorReporter reporter){
         this.programAst = parsedCode;
+        this.reporter = reporter;
         this.environment = new Environment();
         this.globalEnv = this.environment;
 
@@ -360,16 +364,23 @@ public class TypeResolver {
             binaryNode.leftType = leftType;
             binaryNode.rightType = rightType;
 
+            Token previous = currentToken;
+            currentToken = binaryNode.operator;
+
+            
 
             if (List.of("-", "*", "/", "%", "^").contains(binaryNode.operator.lexeme)){
                 
 
-
                 Type resultType = newVariable(Constraint.ARITHMETIC);
                 Type newVarLeft = newVariable(Constraint.ARITHMETIC);
                 Type newVarRight = newVariable(Constraint.ARITHMETIC);
-                unify(leftType, newVarLeft);
-                unify(rightType, newVarRight);
+                if (!unify(leftType, newVarLeft) || !unify(rightType, newVarRight)){
+                    resultType = newVariable(Constraint.ERROR);
+                    binaryNode.inferredType = resultType;
+                    currentToken = previous;
+                    return resultType;
+                }
 
                 Type left = prune(leftType);
                 Type right = prune(rightType);
@@ -377,6 +388,7 @@ public class TypeResolver {
                     unify(left, right);
                     unify(resultType, doubleBase((ListType) left));
                 } else if (left instanceof ListType){
+                    
                     unify(resultType, doubleBase((ListType) left));
                 } else if (right instanceof ListType){
                     unify(resultType, doubleBase((ListType) right));
@@ -384,13 +396,19 @@ public class TypeResolver {
                     unify(resultType, PrimitiveType.NUMBER);
                 }
                 binaryNode.inferredType = resultType;
+
+                currentToken = previous;
                 return resultType;
             } else if (binaryNode.operator.lexeme.equals("+")){
                 Type resultType = newVariable(Constraint.ADDABLE);
                 Type newVarLeft = newVariable(Constraint.ADDABLE);
                 Type newVarRight = newVariable(Constraint.ADDABLE);
-                unify(leftType, newVarLeft);
-                unify(rightType, newVarRight);
+                if (!unify(leftType, newVarLeft) || !unify(rightType, newVarRight)){
+                    resultType = newVariable(Constraint.ERROR);
+                    binaryNode.inferredType = resultType;
+                    currentToken = previous;
+                    return resultType;
+                }
 
                 Type left = prune(leftType);
                 Type right = prune(rightType);
@@ -413,6 +431,8 @@ public class TypeResolver {
                     unify(resultType, PrimitiveType.NUMBER);
                 }
                 binaryNode.inferredType = resultType;
+
+                currentToken = previous;
                 return resultType;
 
             } else if (binaryNode.operator.lexeme.equals("@")){
@@ -420,8 +440,12 @@ public class TypeResolver {
 
                 
 
-                unify(leftType, new ListType(newVariable()));
-                unify(rightType, new ListType(newVariable()));
+                if (!unify(leftType, new ListType(newVariable())) || !unify(rightType, new ListType(newVariable()))){
+                    resultType = newVariable(Constraint.ERROR);
+                    binaryNode.inferredType = resultType;
+                    currentToken = previous;
+                    return resultType;
+                }
 
                 Type left = prune(leftType);
                 Type right = prune(rightType);
@@ -440,23 +464,29 @@ public class TypeResolver {
                 }
 
                 binaryNode.inferredType = resultType;
+                currentToken = previous;
                 return resultType;
             } else if (List.of(">", "<", "<=", ">=").contains(binaryNode.operator.lexeme)){
                 
                 unify(leftType, PrimitiveType.NUMBER);
                 unify(rightType, PrimitiveType.NUMBER);
                 binaryNode.inferredType = PrimitiveType.BOOLEAN;
+                currentToken = previous;
                 return PrimitiveType.BOOLEAN;
             } else if (binaryNode.operator.lexeme.equals("==") || binaryNode.operator.lexeme.equals("!=")){
                 unify(leftType, rightType);
                 binaryNode.inferredType = PrimitiveType.BOOLEAN;
+                currentToken = previous;
                 return PrimitiveType.BOOLEAN;
             } else if (binaryNode.operator.lexeme.equals("&&") || binaryNode.operator.lexeme.equals("||")){
                 unify(leftType, PrimitiveType.BOOLEAN);
                 unify(rightType, PrimitiveType.BOOLEAN);
                 binaryNode.inferredType = PrimitiveType.BOOLEAN;
+                currentToken = previous;
                 return PrimitiveType.BOOLEAN;
             }
+        
+        
         } else if (expr instanceof UnaryNode unaryNode){
             Type rightType = resolveExpression(unaryNode.right);
         
@@ -715,11 +745,17 @@ public class TypeResolver {
     }
 
     // ensures two values have the same type, passing through if they are and returning an error if not
-    private void unify(Type t1, Type t2){
+    private boolean unify(Type t1, Type t2){
         t1 = prune(t1);
         t2 = prune(t2);
+        if (getBaseType(t1) instanceof TypeVariable typeVar && typeVar.constraint == Constraint.ERROR){
+            return true;
+        }
+        if (getBaseType(t2) instanceof TypeVariable typeVar && typeVar.constraint == Constraint.ERROR){
+            return true;
+        }
         if (t1 == t2){
-            return;
+            return true;
         } else {
             if (t1 instanceof TypeVariable){
                 
@@ -735,10 +771,10 @@ public class TypeResolver {
                         } else if (((TypeVariable) t2).constraint == Constraint.ADDABLE && ((TypeVariable) t1).constraint == Constraint.ARITHMETIC) {
                             ((TypeVariable) t2).constraint = ((TypeVariable) t1).constraint;
                         } else if (((TypeVariable) t2).constraint == Constraint.ANY || ((TypeVariable) t1).constraint == Constraint.ANY){
-                            return;
+                            return true;
                         }
                         substitutions.put((TypeVariable) t1, t2);
-                        return;
+                        return true;
                     } else {
                         Type base = getBaseType(t2);
                         if (base instanceof TypeVariable baseVar){
@@ -747,29 +783,30 @@ public class TypeResolver {
                             } else if (baseVar.constraint == Constraint.ADDABLE && ((TypeVariable) t1).constraint == Constraint.ARITHMETIC) {
                                 baseVar.constraint = ((TypeVariable) t1).constraint;
                             } else if (baseVar.constraint == Constraint.ANY || ((TypeVariable) t1).constraint == Constraint.ANY){
-                                return;
+                                return true;
                             }
                             substitutions.put((TypeVariable)t1, t2);
-                            return;
+                            return true;
                         }
 
                         if (((TypeVariable) t1).constraint == Constraint.ARITHMETIC && base == PrimitiveType.NUMBER) {
                             substitutions.put((TypeVariable) t1, t2);
-                            return;
+                            return true;
                         } else if (((TypeVariable) t1).constraint == Constraint.ADDABLE && (base == PrimitiveType.NUMBER || base == PrimitiveType.STRING)){
                             substitutions.put((TypeVariable) t1, t2);
-                            return;
+                            return true;
                         } else if (((TypeVariable) t1).constraint == Constraint.ANY){
-                            return;
+                            return true;
                         } else {
-                            System.err.println("Invalid Type: " + t2);
-                            System.exit(0);
+                            error("Did not expect type: " + format(t2));
+                            ((TypeVariable)t1).constraint = Constraint.ERROR;
+                            return false;
                         }
                     }
                 }
 
                 substitutions.put((TypeVariable) t1, t2);
-                return;
+                return true;
 
 
             } else if (t2 instanceof TypeVariable){
@@ -785,10 +822,10 @@ public class TypeResolver {
                         } else if (((TypeVariable) t1).constraint == Constraint.ADDABLE && ((TypeVariable) t2).constraint == Constraint.ARITHMETIC) {
                             ((TypeVariable) t1).constraint = ((TypeVariable) t2).constraint;
                         } else if (((TypeVariable) t1).constraint == Constraint.ANY || ((TypeVariable) t2).constraint == Constraint.ANY){
-                            return;
+                            return true;
                         }
                         substitutions.put((TypeVariable) t2, t1);
-                        return;
+                        return true;
                     } else {
                         Type base = getBaseType(t1);
                         if (base instanceof TypeVariable baseVar){
@@ -797,52 +834,51 @@ public class TypeResolver {
                             } else if (baseVar.constraint == Constraint.ADDABLE && ((TypeVariable) t2).constraint == Constraint.ARITHMETIC) {
                                 baseVar.constraint = ((TypeVariable) t2).constraint;
                             } else if (baseVar.constraint == Constraint.ANY || ((TypeVariable) t2).constraint == Constraint.ANY){
-                                return;
+                                return true;
                             }
                             substitutions.put((TypeVariable)t2, t1);
-                            return;
+                            return true;
                         }
 
                         if (((TypeVariable) t2).constraint == Constraint.ARITHMETIC && base == PrimitiveType.NUMBER) {
                             substitutions.put((TypeVariable) t2, t1);
-                            return;
+                            return true;
                         } else if (((TypeVariable) t2).constraint == Constraint.ADDABLE && (base == PrimitiveType.NUMBER || base == PrimitiveType.STRING)){
                             substitutions.put((TypeVariable) t2, t1);
-                            return;
+                            return true;
                         } else if (((TypeVariable) t2).constraint == Constraint.ANY){
-                            return;
+                            return true;
                         } else {
-                            System.err.println("Invalid Type: " + t1);
-                            System.exit(0);
+                            error("Did not expect type: " + format(t1));
+                            ((TypeVariable)t2).constraint = Constraint.ERROR;
+                            return false;
                         }
                     }
                 }
 
                 substitutions.put((TypeVariable) t2, t1);
-                return;
+                return true;
             } else if (t1 instanceof FunctionType && t2 instanceof FunctionType){
                 FunctionType ft1 = (FunctionType) t1;
                 FunctionType ft2 = (FunctionType) t2;
                 if (ft1.args.size() != ft2.args.size()){
-                    System.err.println("Argument count mismatch");
-                    System.exit(0);
-                    return;
+                    error("Argument count mismatch");
+                    return false;
                 } else{
                     for (int i = 0; i < ft1.args.size(); i++){
                         unify(ft1.args.get(i), ft2.args.get(i));
                     }
                     unify(ft1.returnType, ft2.returnType);
-                    return;
+                    return true;
                 }
             } else if (t1 instanceof ListType && t2 instanceof ListType){
                 ListType lt1 = (ListType) t1;
                 ListType lt2 = (ListType) t2;
                 unify(lt1.elementType, lt2.elementType);
-                return;
+                return true;
             } else {
-                System.err.println("Type error: Cannot unify " + t1 + " with " + t2);
-                
-                System.exit(1);
+                error("Cannot unify " + format(t1) + " with " + format(t2));
+                return false;
             } 
         }
     }
@@ -994,5 +1030,28 @@ public class TypeResolver {
             return new RangeNode(cloneExpr(node.left), cloneExpr(node.right));
         }
         return null;
+    }
+
+    public void error(String message){
+        reporter.report(ErrorPhase.TYPE_CHECK, currentToken, message);
+    }
+
+    public void error(String message, String hint){
+        reporter.report(ErrorPhase.TYPE_CHECK, currentToken, message, hint);
+    }
+
+    public String format(Type t){
+        t = prune(t);
+        if (t instanceof TypeVariable){
+            return "any type";
+        }
+        if (t instanceof ListType list){
+            Type elem = prune(list.elementType);
+            if (elem instanceof TypeVariable){
+                return "List";
+            }
+            return "List<" + format(elem);
+        }
+        return t.toString();
     }
 }

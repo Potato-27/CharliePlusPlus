@@ -46,13 +46,18 @@ public class ErrorReporter {
         if (errors.size() > 5){
             for (int i = 0; i < 5; i++){
                 printError(errors.get(i));
-                System.out.println();
+                System.err.println();
             }
-            System.out.println("...And " + (errors.size()-5) + " more errors");
+            if (errors.size()-5 == 1){
+                System.err.println("...And " + (errors.size()-5) + " more error");
+            } else {
+                System.err.println("...And " + (errors.size()-5) + " more errors");
+            }
+            
         } else {
             for (CompilerError error : errors){
                 printError(error);
-                System.out.println();
+                System.err.println();
             }
         }
         

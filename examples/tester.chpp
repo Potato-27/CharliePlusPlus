@@ -1,24 +1,22 @@
-import linalg
-
-fun relu(x) = if x > 0 { x } else { 0 }
-fun poly(x) = x^2 + 3x - 5
-
 fun main() {
-    let start = clock()
+    // 1. Arithmetic (-, *, /, %, ^) -> Constraint.ARITHMETIC
+    let a = "hello" * 3
 
-    
+    // 2. Downstream use of 'a' -> should stay silent with Constraint.ERROR
+    let cascade = a + 10
 
-    let A = [[2, 1, -1],
-             [-3, -1, 2],
-             [-2, 1, 2]]
-    let b = [8, -11, -3]
+    // 3. Addable (+) -> Constraint.ADDABLE
+    let b = true + false
 
-    let x = linalg.solve(A, b)
-    let elapsed = clock() - start
+    // 4. Matrix multiply / dot (@) -> requires lists
+    let c = 5 @ 6
 
-    // comments are still done with double forward slashes
-    print(x)
-    print(poly(4))
-    print(relu(-3))
-    print(elapsed)
+    // 5. Ordering comparison (>, <, <=, >=) -> requires NUMBER
+    let d = "abc" > 2
+
+    // 6. Equality (==, !=) -> mismatched types
+    let e = 5 == "5"
+
+    // 7. Logical (&&, ||) -> requires BOOLEAN
+    let f = 1 && true
 }

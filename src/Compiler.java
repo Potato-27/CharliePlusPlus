@@ -51,8 +51,16 @@ public class Compiler {
 
             parsedCode = resolveImports(parsedCode, baseDir, inputFile);
 
-            TypeResolver resolver = new TypeResolver(parsedCode);
+            if (reporter.errorPresent){
+                reporter.printAll();
+            }
+
+            TypeResolver resolver = new TypeResolver(parsedCode, reporter);
             List<Stmt> finalAst = resolver.resolve();
+
+            if (reporter.errorPresent){
+                reporter.printAll();
+            }
 
             CodeGenerator generator = new CodeGenerator(finalAst, resolver.environment, resolver);
             generator.generate();

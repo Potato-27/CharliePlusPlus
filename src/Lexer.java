@@ -77,7 +77,7 @@ public class Lexer{
             case '|' -> {
                 if (peek() == '|'){
                     advance();
-                    tokens.add(new Token("||", TokenType.OR, null, line, column));
+                    tokens.add(new Token("||", TokenType.OR, null, line, column-2));
                 } else {
                     reporter.report(ErrorPhase.LEXER, line, startCol, "Unexpected character '|'", "Did you mean '||'?");
                 }
@@ -85,7 +85,7 @@ public class Lexer{
             case '&' ->{
                 if (peek() == '&'){
                     advance();
-                    tokens.add(new Token("&&", TokenType.AND, null, line, column));
+                    tokens.add(new Token("&&", TokenType.AND, null, line, column-2));
                 } else {
                     reporter.report(ErrorPhase.LEXER, line, startCol, "Unexpected character '&'", "Did you mean '&&'?");
                 }
@@ -165,20 +165,24 @@ public class Lexer{
     private void comparisonHandler(){
         if (current <= source.length()-1 && source.charAt(current) == '='){
             advance();
+            column -= 2;
             switch (source.charAt(current-2)){
                 case '=' -> tokens.add(new Token(source.substring(start, current), TokenType.EQUAL_EQUAL, null, line, startCol));
                 case '>' -> tokens.add(new Token(source.substring(start, current), TokenType.GREATER_EQUAL, null, line, startCol));
                 case '<' -> tokens.add(new Token(source.substring(start, current), TokenType.LESS_EQUAL, null, line, startCol));
                 case '!' -> tokens.add(new Token(source.substring(start, current), TokenType.NOT_EQUAL, null, line, startCol));
             }
+            column += 2;
         } else {
             char c = source.charAt(current-1);
+            column -= 1;
             switch (c){
                 case '=' -> addToken(TokenType.EQUAL);
                 case '>' -> addToken(TokenType.GREATER);
                 case '<' -> addToken(TokenType.LESS);
                 case '!' -> addToken(TokenType.NOT);
             }
+            column += 1;
         }
         
     }
@@ -186,6 +190,7 @@ public class Lexer{
     private void operatorHandler(){
         if (current <= source.length()-1 && source.charAt(current) == '='){
             advance();
+            column -= 2;
             switch (source.charAt(current-2)){
                 case '+' -> tokens.add(new Token(source.substring(start, current), TokenType.PLUS_EQUAL, null, line, startCol));
                 case '-' -> tokens.add(new Token(source.substring(start, current), TokenType.MINUS_EQUAL, null, line, startCol));
@@ -195,8 +200,10 @@ public class Lexer{
                 case '^' -> tokens.add(new Token(source.substring(start, current), TokenType.EXPONENT_EQUAL, null, line, startCol));
                 case '@' -> tokens.add(new Token(source.substring(start, current), TokenType.AT_EQUAL, null, line, startCol));
             }
+            column += 2;
         } else {
             char c = source.charAt(current-1);
+            column -= 1;
             switch (c){
                 case '+' -> addToken(TokenType.PLUS);
                 case '-' -> addToken(TokenType.MINUS);
@@ -206,6 +213,7 @@ public class Lexer{
                 case '^' -> addToken(TokenType.EXPONENT);
                 case '@' -> addToken(TokenType.AT);
             }
+            column += 1;
         }
         
     }
