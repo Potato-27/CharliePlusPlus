@@ -1,7 +1,3 @@
----
-title: charlieplusplus (.chpp)
-description: Math-oriented language compiling to Java with Hindley-Milner inference.
----
 # charlie++ (.chpp, charlieplusplus)
 
 Charlie++ is a statically typed, math-friendly language that transpiles to java source code, complete with Hindley-Milner type inference, template specialization and monomorphism, optimized, fast `double[]` N-D arrays, native matrix multiplication, and more. Created by Charlie Hamilton (potato-27).
